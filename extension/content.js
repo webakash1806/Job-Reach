@@ -38,6 +38,33 @@
       .filter((e) => !BAD_TLD.test(e) && !BAD_DOMAIN.test(e.split("@")[1] || "") && e.length < 120);
   }
 
+  // ---------- post type ----------
+  // Job seekers ("open to work", "looking for a job") vs. people hiring ("we are hiring", "send your CV").
+  const SEEKER_RX = new RegExp([
+    "#?open\\s*to\\s*work", "#opentowork", "#lookingforjob", "#jobseeker", "#jobsearch", "#layoff",
+    "\\bi\\s*(?:am|'m)\\s*(?:actively\\s*)?(?:looking|seeking|searching)\\s*(?:for)?\\s*(?:a\\s*|an\\s*|new\\s*)*(?:job|role|position|opportunit|opening|internship|full[-\\s]?time)",
+    "\\b(?:actively|currently)\\s*(?:looking|seeking|searching)\\s*(?:for)?\\s*(?:a\\s*|an\\s*|new\\s*)*(?:job|role|position|opportunit|opening|internship)",
+    "\\bseeking\\s*(?:a\\s*|an\\s*|new\\s*)*(?:job|role|position|opportunit|internship)",
+    "\\b(?:refer|referral)\\s*(?:me|request|needed)", "\\bplease\\s*(?:help|refer)\\s*me\\b", "\\bi\\s*(?:was|got|have\\s*been)\\s*laid\\s*off",
+    "\\bmy\\s*(?:resume|cv)\\s*is\\s*attached", "\\bhire\\s*me\\b", "\\bi\\s*am\\s*available\\s*(?:for|to\\s*join)",
+  ].join("|"), "i");
+  // Phrases only the hiring side writes; they win over a seeker match (recruiters also tag #opentowork).
+  const STRONG_HIRING_RX = /\bwe\s*(?:are|'re)\s*hiring|\bwe\s*are\s*looking\s*for|\bjoin\s*(?:our|my)\s*team|\b(?:send|share|forward|mail|email)\s*(?:your|me\s*your|us\s*your)\s*(?:updated\s*)?(?:cv|resume|profile)|\binterested\s*candidates?|\bjob\s*description|\bopenings?\s*(?:for|at)\b|\bvacanc(?:y|ies)\b/i;
+  const HIRING_RX = /#?hiring|\bjob\s*opening|\bopenings?\b|\bvacanc|\bposition|\brequirement|\bwe\s*need\b|\blooking\s*for\s*(?:a\s*|an\s*)?(?:\w+\s*){0,3}(?:developer|engineer|designer|candidate|intern|freelancer|professional|lead|manager|analyst|tester|architect)s?\b|\bapply\b|\b(?:cv|resume)\b|\bjd\b|\bexperience\s*[:\-]/i;
+  const INTERN_RX = /\bintern(?:ship)?s?\b|\bstipend\b|\btrainee\b/i;
+  const FULLTIME_RX = /\bfull[-\s]?time\b|\bpermanent\b|\bfte\b/i;
+
+  /** Why a post should be skipped for the chosen post/job type, or "" to keep it. */
+  function skipReason(text, settings) {
+    if (settings.postType !== "all") {
+      if (SEEKER_RX.test(text) && !STRONG_HIRING_RX.test(text)) return "job seeker";
+      if (!STRONG_HIRING_RX.test(text) && !HIRING_RX.test(text)) return "not a job post";
+    }
+    if (settings.jobType === "internship" && !INTERN_RX.test(text)) return "not an internship";
+    if (settings.jobType === "fulltime" && INTERN_RX.test(text) && !FULLTIME_RX.test(text)) return "internship";
+    return "";
+  }
+
   // ---------- DOM ----------
   // First match wins. LinkedIn's 2026 layout (obfuscated classes) comes first; older layouts follow.
   const POST_SELECTORS = [
@@ -149,7 +176,7 @@
         if (!text) continue;
         scanned++;
         scannedDelta++;
-        if ((exclude && exclude.test(text)) || (mustHave && !mustHave.test(text))) {
+        if ((exclude && exclude.test(text)) || (mustHave && !mustHave.test(text)) || skipReason(text, settings)) {
           skippedDelta++;
           post.style.outline = "2px dashed rgba(220,38,38,.5)";
           continue;

@@ -5,10 +5,12 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => 
 
 const DATE_PARAM = { "past-24h": "past-24h", "past-week": "past-week", "past-month": "past-month" };
 
-function searchUrl(keyword, timeline) {
-  // LinkedIn's filter values are JSON lists, e.g. datePosted=["past-week"] (checked Nov 2026)
-  const p = new URLSearchParams({ keywords: keyword, origin: "FACETED_SEARCH", sortBy: '["date_posted"]' });
-  if (DATE_PARAM[timeline]) p.set("datePosted", `["${DATE_PARAM[timeline]}"]`);
+function searchUrl(keyword, settings = {}) {
+  // LinkedIn's filter values are JSON lists, e.g. datePosted=["past-week"] (checked Nov 2026).
+  // No sortBy = LinkedIn's default "Top match"; "latest" sorts by date.
+  const p = new URLSearchParams({ keywords: keyword, origin: "FACETED_SEARCH" });
+  if (settings.sortBy === "latest") p.set("sortBy", '["date_posted"]');
+  if (DATE_PARAM[settings.timeline]) p.set("datePosted", `["${DATE_PARAM[settings.timeline]}"]`);
   return `https://www.linkedin.com/search/results/content/?${p.toString()}`;
 }
 
@@ -100,7 +102,7 @@ async function startQuery(index) {
   const { settings } = await chrome.storage.local.get("settings");
   const kw = run.queries[index];
   if (!kw) return finish("Finished all keywords");
-  const url = searchUrl(kw, settings.timeline);
+  const url = searchUrl(kw, settings);
   let tabId = run.tabId;
   try {
     if (tabId) await chrome.tabs.update(tabId, { url, active: true });

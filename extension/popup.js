@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
-const FIELDS = ["keywords", "exclude", "mustHave", "timeline", "maxPosts", "scrollDelay", "maxMinutes", "dashboardUrl", "apiKey"];
-const DEFAULTS = { exclude: "python, java", timeline: "past-week", maxPosts: 300, scrollDelay: 2500, maxMinutes: 30 };
+const FIELDS = ["keywords", "exclude", "mustHave", "timeline", "sortBy", "postType", "jobType", "maxPosts", "scrollDelay", "maxMinutes", "dashboardUrl", "apiKey"];
+const DEFAULTS = { exclude: "python, java", timeline: "past-week", sortBy: "relevance", postType: "hiring", jobType: "any", maxPosts: 300, scrollDelay: 2500, maxMinutes: 30 };
 const msg = (m) => chrome.runtime.sendMessage(m);
 
 // ---------- tabs ----------
