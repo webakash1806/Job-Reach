@@ -1,0 +1,100 @@
+You can write the perfect application email and still get no reply, because the recruiter never saw it. It went to spam, or to a "Promotions" or "Other" tab nobody checks. You will not get an error. From your side, it looks like you were ignored.
+
+The good news: for a job seeker sending a reasonable number of personal emails, staying in the inbox is mostly about a few habits. This guide explains how spam filters decide, and what to do about each part.
+
+## How spam filters decide
+
+Mail providers like Gmail and Outlook do not publish their exact rules, but the signals they look at are well known. Roughly, they ask four questions:
+
+1. **Is the sender who they say they are?** This is authentication: SPF, DKIM and DMARC records that prove the email really came from your domain.
+2. **Does this sender have a good history?** New accounts, accounts that suddenly send a lot, and accounts whose mail gets marked as spam all look riskier.
+3. **Does the sending pattern look like a person?** Two hundred identical emails in two minutes does not.
+4. **Does the content look like spam?** Spammy phrases, lots of links, link shorteners, large or unusual attachments, and image-only emails.
+
+You control all four. Here is how.
+
+## 1. Send from an address that authenticates properly
+
+**If you use a regular Gmail address (you@gmail.com) and send through Gmail**, either from the Gmail app or through Gmail's SMTP server with an app password, authentication is handled for you. Google signs your mail, and it passes the checks on the receiving side. This is the simplest and safest setup for a job search. (Here is [how to set up Gmail SMTP with an app password](/blog/gmail-app-password-smtp).)
+
+**If you use your own domain** (you@yourname.dev), you need three DNS records set up with whoever hosts your email:
+
+- **SPF**: a TXT record listing the servers allowed to send for your domain.
+- **DKIM**: a signature key your mail provider gives you, published in DNS.
+- **DMARC**: a TXT record that tells receivers what to do when SPF or DKIM fails. Starting with `v=DMARC1; p=none;` is fine.
+
+Since 2024, Gmail requires every sender to have at least SPF or DKIM, and it rejects or filters mail that fails them. If you are not sure your domain is set up, send a test to a Gmail account, open it, choose **Show original**, and look for `SPF: PASS` and `DKIM: PASS`.
+
+**Avoid sending through random "free SMTP" services** or a shared server with a poor history. You inherit their reputation.
+
+## 2. Respect sending limits, and stay far below them
+
+Free Gmail accounts can send to about **500 recipients a day**. Google Workspace accounts allow about **2,000**. Go over the limit and Google blocks your account from sending, usually for up to 24 hours. It can also lower your limit for a while if your sending looks unusual.
+
+Do not treat the limit as a target. For a job search:
+
+- **New or rarely used account:** start with 20 to 30 emails a day for the first week.
+- **After that:** 50 to 100 a day is a comfortable range for a personal address with good history.
+- **Watch the replies and bounces.** If bounces climb or replies drop to zero, slow down and check the next sections.
+
+Quality also beats volume here. Fifty well-matched applications with a personal first line will get more interviews than 400 generic ones, and they will not get your account flagged.
+
+## 3. Pace your emails like a person
+
+Nobody sends 80 emails at exactly 30-second intervals. Spam filters notice patterns that no human produces.
+
+- **Spread sending out.** Leave a gap of a minute or more between emails, and vary it. A random gap between, say, 60 and 180 seconds looks like someone working through their inbox.
+- **Send during working hours** in the recruiter's time zone. Emails sent between 9 am and 6 pm on weekdays are also more likely to be read the same day.
+- **Do not send the same email to many people at the same company at once.** It looks like a blast, and it often is one.
+
+If you use a tool to send, check that it supports a daily cap, a send window and random gaps. Job Outreach, for example, defaults to a cap of 80 a day and lets you set a random interval and a sending window, so a 300-contact list is spread across several days automatically.
+
+## 4. Write email that does not look like marketing
+
+Spam filters and recruiters react to the same things. What helps:
+
+- **Personalise every email.** At least the name, the company and the role. Identical text sent to hundreds of addresses is one of the strongest spam signals there is.
+- **Keep it plain.** Plain text or very simple formatting. No big images, colour banners, or HTML templates designed in a newsletter tool.
+- **One or two links at most**, written out in full (your LinkedIn, your portfolio). Never use link shorteners like bit.ly: spammers love them, so filters distrust them.
+- **No spammy phrasing:** "URGENT", "Act now", "100% guaranteed", lots of exclamation marks, all-caps subjects, dollar signs.
+- **A real subject line**, not empty, not "Re:" on a first email, not "Fwd:" on something that was never forwarded.
+- **A normal signature** with your full name and phone number. It is a small trust signal for people and filters.
+
+## 5. Keep the attachment small and normal
+
+- **PDF only**, ideally under 1 MB. A CV does not need high-resolution photos embedded.
+- **Never send .zip, .exe, .docm or similar.** Many providers block them outright.
+- **One attachment.** If you have a portfolio, link to it instead of attaching five files.
+- **Use a clear file name**, like `Priya-Sharma-React-Developer-CV.pdf`.
+
+## 6. Clean your list: bounces hurt
+
+Every email to an address that does not exist comes back as a bounce, and a high bounce rate is one of the fastest ways to damage your sender reputation.
+
+- **Double-check addresses** you copied from posts. Watch for trailing punctuation (`hr@acme.com.` with the full stop), typos and placeholders like `xyz@company.com`.
+- **Never follow up to a bounced address.** Remove it from your list as soon as the bounce arrives.
+- **Do not buy or download email lists.** They are full of dead and trap addresses, and they are the opposite of a personal application.
+
+## 7. Watch for warning signs
+
+- **Spam complaints:** if people mark your emails as spam, Gmail notices quickly. Google asks senders to keep their spam rate below 0.3%, and well below that is better. For a job seeker, the fix is simple: only email people who are actually hiring for something you fit, and stop after two follow-ups.
+- **Replies suddenly stop** after a big day of sending.
+- **"Message blocked" or "rate limited" bounces** from Gmail or Outlook.
+
+When you see any of these, pause for a day, then restart at a lower volume.
+
+## How to test where your email lands
+
+Before a big batch, send your exact email (same subject, text and attachment) to a few addresses you own or friends' addresses: a Gmail account, an Outlook or Hotmail account, and a work address if you have one. Check whether it lands in the inbox, a tab, or spam. If it lands in spam, change one thing at a time (remove a link, shorten the subject, shrink the attachment) and test again.
+
+## Checklist
+
+- Send from Gmail through Gmail, or a custom domain with SPF, DKIM and DMARC
+- Stay well under the daily limit: 20 to 30 a day for a new account, up to about 100 later
+- Random gaps of a minute or more, during working hours
+- Personal name, company and role in every email
+- Plain text, at most two full links, no shorteners
+- One small PDF attachment
+- Remove bounced addresses immediately; stop after two follow-ups
+
+Getting into the inbox is only half of it. The other half is [writing an email worth replying to](/blog/cold-email-to-recruiter).

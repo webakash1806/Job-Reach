@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeftIcon } from "lucide-react";
-import { Mark } from "@/components/brand";
 import { BuiltByCard } from "@/components/built-by";
 import { GoogleTagManager } from "@/components/gtm";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { PublicHeader } from "@/components/public-header";
 import { ACCESS_TTL_SEC } from "@/lib/session";
 import {
   ABSOLUTE_TTL_DAYS,
@@ -61,21 +59,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-[100dvh] bg-background">
       <GoogleTagManager />
-      <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
-          <Link href="/" className="flex items-center gap-2 font-medium tracking-tight">
-            <Mark />
-            Job Outreach
-          </Link>
-          <div className="flex items-center gap-1">
-            <Link href="/" className="flex items-center gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground">
-              <ArrowLeftIcon className="size-4" />
-              Home
-            </Link>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 lg:grid-cols-[1fr_13rem] lg:py-14">
         <main className="grid min-w-0 gap-6 [&_p]:max-w-[68ch] [&_p]:leading-relaxed">
@@ -172,7 +156,7 @@ export default function PrivacyPage() {
             rows={[
               ["Your email provider", "Emails are sent through the SMTP account you add, from your own address, exactly as if you sent them yourself."],
               ["The database host", "Data is stored in the app's MongoDB database (MongoDB Atlas)."],
-              ["Google Tag Manager", "Counts visits on the public home, sign-in and this page only. It is never loaded inside the dashboard, so contacts, emails and record ids are not sent to Google."],
+              ["Google Tag Manager", "Counts visits on the public home, sign-in, guides and privacy pages only. It is never loaded inside the dashboard, so contacts, emails and record ids are not sent to Google."],
               ["Anyone else", "Nobody. There are no ads, no data sales and no other third-party services."],
             ]}
           />

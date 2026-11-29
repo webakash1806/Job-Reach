@@ -15,3 +15,7 @@ export const BUILT_BY = {
   github: "https://github.com/webakash1806",
   linkedin: "https://www.linkedin.com/in/itsakash18/",
 };
+
+/** The home page's one action colour: blue gradient, light top edge, soft blue glow. */
+export const BLUE =
+  "bg-[linear-gradient(180deg,#5a86ff,#2d5cf0)] text-white border border-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_8px_22px_-10px_rgb(45_92_240/0.85)]";

@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- small SVG icons the kit scripts find by data-icon; next/image adds nothing here */
+/* eslint-disable @next/next/no-html-link-for-pages -- full page loads on purpose: the kit CSS on this page must not carry over to other pages */
 import type { CSSProperties } from "react";
 import { HeroMotion } from "./hero-motion";
 import { SmoothScroll } from "./smooth-scroll";
@@ -446,7 +447,7 @@ export function LandingPage() {
               <p className="site-foot__works"><img src="/assets/icons/linkedin.svg" alt="" width="16" height="16" /><img src="/assets/icons/gmail.svg" alt="" width="16" height="16" /><img src="/assets/icons/docx.svg" alt="" width="16" height="16" /><span>Works with LinkedIn, Gmail and any SMTP account</span></p>
               <BuiltByCard className="mt-2" />
             </div>
-            <nav className="site-foot__col" aria-label="Product"><h3>Product</h3><ul><li><a href="#product">Sent list</a></li><li><a href="#how">How it works</a></li><li><a href="#free">Pricing</a></li></ul></nav>
+            <nav className="site-foot__col" aria-label="Product"><h3>Product</h3><ul><li><a href="#product">Sent list</a></li><li><a href="#how">How it works</a></li><li><a href="#free">Pricing</a></li><li><a href="/blog">Guides</a></li></ul></nav>
             <nav className="site-foot__col" aria-label="Trust"><h3>Trust</h3><ul><li><a href="/privacy">Privacy and security</a></li><li><a href="#security">How passwords are stored</a></li><li><a href="#faq">Questions</a></li></ul></nav>
             <nav className="site-foot__col" aria-label="Account"><h3>Account</h3><ul><li><a href="/login">Sign in</a></li><li><a href="/login">Dashboard</a></li></ul></nav>
           </div>
