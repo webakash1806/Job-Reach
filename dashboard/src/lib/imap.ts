@@ -31,9 +31,12 @@ async function markReplied(userId: Types.ObjectId, contactId: Types.ObjectId) {
 }
 
 /**
- * Reads new INBOX messages since the last run. A message counts as a reply when its
- * In-Reply-To/References points at one of our sent Message-IDs, or when it comes from a
- * contact we have emailed. Bounces mark the recipient as bounced.
+ * Looks for replies to campaign emails in new INBOX messages. Privacy promise (shown on /privacy):
+ * only three header lines are downloaded (From, In-Reply-To, References), never subjects or bodies,
+ * the inbox is opened read-only so nothing is marked as read, and a message only counts when it answers a Message-ID this app sent.
+ * Everything else is skipped without being stored. Bounces count the same way: the delivery
+ * failure notice must reference the email it is about (Gmail and Outlook do).
+ * ponytail: replies that start a brand-new thread are not detected; mark those Replied by hand.
  */
 export async function checkReplies(userId: string) {
   const user = await User.findById(userId);
@@ -42,43 +45,28 @@ export async function checkReplies(userId: string) {
   let checked = 0, replies = 0, bounces = 0;
   let maxUid = user.lastImapUid || 0;
   await client.connect();
-  const lock = await client.getMailboxLock("INBOX");
+  const lock = await client.getMailboxLock("INBOX", { readOnly: true }); // EXAMINE: cannot change or flag anything
   try {
-    const since = new Date(Date.now() - 14 * 86400000);
-    const range = maxUid > 0 ? { uid: `${maxUid + 1}:*` } : { since };
-    for await (const msg of client.fetch(range, { uid: true, envelope: true, source: true }, { uid: true })) {
+    const range = maxUid > 0 ? { uid: `${maxUid + 1}:*` } : { since: new Date(Date.now() - 14 * 86400000) };
+    const fields = ["from", "in-reply-to", "references"];
+    for await (const msg of client.fetch(range, { uid: true, headers: fields }, { uid: true })) {
       if (msg.uid <= (user.lastImapUid || 0)) continue;
       maxUid = Math.max(maxUid, msg.uid);
       checked++;
-      const fromAddr = msg.envelope?.from?.[0]?.address?.toLowerCase() || "";
-      const fromName = msg.envelope?.from?.[0]?.name || "";
-      const parsed = await simpleParser(msg.source as Buffer);
-      const refs = [parsed.inReplyTo, ...(Array.isArray(parsed.references) ? parsed.references : [parsed.references])]
-        .filter(Boolean) as string[];
+      if (!msg.headers) continue;
+      const h = await simpleParser(msg.headers);
+      const refs = [h.inReplyTo, ...(Array.isArray(h.references) ? h.references : [h.references])].filter(Boolean) as string[];
+      if (!refs.length) continue; // not a reply to anything: skip unread
 
-      if (BOUNCE_FROM.test(fromAddr) || BOUNCE_FROM.test(fromName)) {
-        const text = `${parsed.text || ""}`.toLowerCase();
-        const sent = await EmailJob.find({ userId: user._id, status: "sent", sentAt: { $gte: since } }).select("to contactId").lean();
-        for (const s of sent) {
-          if (text.includes(s.to.toLowerCase())) {
-            await Contact.updateOne({ _id: s.contactId }, { status: "bounced" });
-            await EmailJob.updateMany({ contactId: s.contactId, status: { $in: ["pending", "paused"] } }, { status: "cancelled", error: "Bounced" });
-            bounces++;
-          }
-        }
-        continue;
-      }
-
-      let contactId: Types.ObjectId | null = null;
-      if (refs.length) {
-        const job = await EmailJob.findOne({ userId: user._id, messageId: { $in: refs } }).select("contactId").lean();
-        contactId = (job?.contactId as Types.ObjectId) ?? null;
-      }
-      if (!contactId && fromAddr) {
-        const c = await Contact.findOne({ userId: user._id, email: fromAddr, status: { $in: ["sent", "queued"] } }).select("_id").lean();
-        contactId = (c?._id as Types.ObjectId) ?? null;
-      }
-      if (contactId) {
+      const job = await EmailJob.findOne({ userId: user._id, messageId: { $in: refs } }).select("contactId").lean();
+      if (!job) continue; // a reply, but not to a campaign email
+      const contactId = job.contactId as Types.ObjectId;
+      const from = h.from?.value?.[0];
+      if (BOUNCE_FROM.test(from?.address || "") || BOUNCE_FROM.test(from?.name || "")) {
+        await Contact.updateOne({ _id: contactId, userId: user._id }, { status: "bounced" });
+        await EmailJob.updateMany({ contactId, userId: user._id, status: { $in: ["pending", "paused"] } }, { status: "cancelled", error: "Bounced" });
+        bounces++;
+      } else {
         await markReplied(user._id, contactId);
         replies++;
       }

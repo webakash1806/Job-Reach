@@ -302,7 +302,7 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle>Reply detection</CardTitle>
                 <CardDescription>
-                  Every 10 minutes your inbox is checked. Anyone who replies is marked Replied and gets no more follow-ups; bounces are marked too.
+                  Every 10 minutes the inbox is opened read-only and only the From, In-Reply-To and References lines of new mail are read, never subjects or bodies. A reply to one of your campaign emails marks that person Replied and stops their follow-ups; delivery failures are marked Bounced. <a href="/privacy#inbox" className="underline underline-offset-4">Details</a>
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-6">

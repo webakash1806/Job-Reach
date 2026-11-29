@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { ArrowLeftIcon, ClockIcon, EyeIcon, EyeOffIcon, Loader2Icon, LockKeyholeIcon, MailCheckIcon } from "lucide-react";
+import { BUILT_BY } from "@/components/brand";
 import { GoogleTagManager } from "@/components/gtm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,7 +104,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Free to use. <a href="/#security" className="underline-offset-4 hover:underline">How your data is kept safe</a>
+          Free to use. <a href="/privacy" className="underline-offset-4 hover:underline">How your data is kept safe</a>. Built by {BUILT_BY.name} (<a href={BUILT_BY.github} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">GitHub</a>, <a href={BUILT_BY.linkedin} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">LinkedIn</a>)
         </p>
       </section>
 

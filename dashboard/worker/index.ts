@@ -10,10 +10,11 @@ import { connectDB } from "../src/lib/db";
 import { Campaign, Contact, EmailJob, User } from "../src/lib/models";
 import { sendJob } from "../src/lib/mailer";
 import { checkReplies } from "../src/lib/imap";
+import { IMAP_CHECK_MINUTES } from "../src/lib/policy";
 
 const SEND_TICK_MS = 15_000;
 const FOLLOWUP_TICK_MS = 5 * 60_000;
-const IMAP_TICK_MS = 10 * 60_000;
+const IMAP_TICK_MS = IMAP_CHECK_MINUTES * 60_000;
 const MIN_GAP_PER_USER_MS = 10_000; // never two emails from the same account closer than this
 const MAX_ATTEMPTS = 3;
 

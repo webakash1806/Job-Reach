@@ -8,3 +8,10 @@ export function Mark({ className = "size-5" }: { className?: string }) {
     </svg>
   );
 }
+
+/** Shown in public footers so people know who made the tool before they add an app password. */
+export const BUILT_BY = {
+  name: "Akash",
+  github: "https://github.com/webakash1806",
+  linkedin: "https://www.linkedin.com/in/itsakash18/",
+};

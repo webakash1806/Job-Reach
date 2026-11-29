@@ -1,4 +1,5 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import { SESSION_CLEANUP_DAYS, UNCONTACTED_RETENTION_DAYS } from "./policy";
 
 const { ObjectId } = Schema.Types;
 
@@ -60,6 +61,12 @@ const contactSchema = new Schema(
   { timestamps: true }
 );
 contactSchema.index({ userId: 1, email: 1 }, { unique: true });
+// MongoDB deletes collected emails that were never emailed once they are this old. Anyone who was
+// emailed is kept so they are never emailed twice. (Status goes back to "new" if a campaign is cancelled.)
+contactSchema.index(
+  { createdAt: 1 },
+  { expireAfterSeconds: UNCONTACTED_RETENTION_DAYS * 86400, partialFilterExpression: { status: "new" }, name: "uncontacted_ttl" }
+);
 
 const resumeSchema = new Schema(
   {
@@ -161,7 +168,7 @@ const sessionSchema = new Schema(
   { timestamps: true }
 );
 // MongoDB deletes sessions a week after they can no longer be used
-sessionSchema.index({ absoluteExpiresAt: 1 }, { expireAfterSeconds: 7 * 86400 });
+sessionSchema.index({ absoluteExpiresAt: 1 }, { expireAfterSeconds: SESSION_CLEANUP_DAYS * 86400 });
 
 function model<T extends Schema>(name: string, schema: T) {
   return (mongoose.models[name] as Model<InferSchemaType<T>>) ?? mongoose.model(name, schema);

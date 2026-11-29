@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, CAMPAIGN_IDS_KEY, fmtDate } from "@/lib/api";
+import { UNCONTACTED_RETENTION_DAYS } from "@/lib/policy";
 
 type Contact = {
   _id: string;
@@ -185,7 +186,7 @@ export default function ContactsPage() {
 
   return (
     <>
-      <PageHeader title="Contacts" description="Emails collected from LinkedIn posts. People you already emailed are marked and never emailed twice.">
+      <PageHeader title="Contacts" description={`Emails collected from LinkedIn posts. People you already emailed are marked and never emailed twice. Emails you never use are deleted automatically after ${UNCONTACTED_RETENTION_DAYS} days.`}>
         <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && importCsv(e.target.files[0]).finally(() => (e.target.value = ""))} />
         <Button variant="outline" onClick={() => fileRef.current?.click()}>
           <UploadIcon />

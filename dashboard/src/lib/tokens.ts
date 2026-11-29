@@ -3,11 +3,10 @@ import crypto from "node:crypto";
 import type { NextResponse } from "next/server";
 import type { Types } from "mongoose";
 import { Session, User } from "./models";
+import { ABSOLUTE_TTL_DAYS, REFRESH_TTL_DAYS } from "./policy";
 import { ACCESS_COOKIE, ACCESS_TTL_SEC, LEGACY_COOKIE, REFRESH_COOKIE, signAccess } from "./session";
 
 const DAY = 86400000;
-export const REFRESH_TTL_DAYS = 30; // sliding: stays signed in while used at least monthly
-export const ABSOLUTE_TTL_DAYS = 90; // hard cap: sign in again after 90 days
 const REUSE_GRACE_MS = 30_000; // parallel tabs refreshing at once must not look like theft
 const REFRESH_PATH = "/api/auth";
 
