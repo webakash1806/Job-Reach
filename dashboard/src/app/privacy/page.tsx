@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     "Where Job Outreach keeps your passwords and keys, what the extension collects, how long data is kept, and exactly what the inbox check reads.",
 };
 
-const UPDATED = "29 November 2026";
+const UPDATED = "30 November 2026";
 
 const SECTIONS = [
   ["secrets", "Passwords and keys"],
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {[
               ["App passwords are encrypted", "AES-256-GCM. The key is a server secret, never stored in the database."],
-              ["The inbox check reads 3 header lines", "Only replies to emails this app sent count. No subjects, no bodies."],
+              ["The inbox check reads only your replies", "Headers first. The text is read only for replies to emails this app sent, and only its first 300 characters are kept."],
               [`Unused emails go after ${UNCONTACTED_RETENTION_DAYS} days`, "Collected addresses you never emailed are deleted automatically."],
               ["Nothing is sold or shared", "No ads. Mail goes from your own account, through your own provider."],
             ].map(([t, d]) => (
@@ -123,7 +123,7 @@ export default function PrivacyPage() {
               ["Sent list", <>A record of each email sent (address, subject, time) is kept for your history, also after you delete the contact. It is removed with your account.</>],
               ["CVs, templates, campaigns", "Kept until you delete them."],
               ["Sign-in sessions", <>End after {REFRESH_TTL_DAYS} days without use and after {ABSOLUTE_TTL_DAYS} days at most. Records are removed {SESSION_CLEANUP_DAYS} days later. Signing a device out works immediately.</>],
-              ["Emails in your inbox", "Never copied or stored. See the next section."],
+              ["Emails in your inbox", "Never copied. For a reply to one of your campaign emails, its first 300 characters are kept on that contact as a preview, until you delete the contact. See the next section."],
               ["Your account", "When the admin deletes an account, its contacts, history, CVs, templates, campaigns and sessions are deleted with it."],
             ]}
           />
@@ -137,14 +137,22 @@ export default function PrivacyPage() {
             <li>• opens only the Inbox, read-only, so nothing is marked as read, moved or deleted;</li>
             <li>• looks only at messages that arrived since its last check (14 days back on the first check);</li>
             <li>
-              • downloads three header lines per message: <Code>From</Code>, <Code>In-Reply-To</Code> and <Code>References</Code>. It never
-              downloads subjects, message bodies or attachments;
+              • downloads three header lines per message: <Code>From</Code>, <Code>In-Reply-To</Code> and <Code>References</Code>. Other
+              messages&rsquo; subjects, bodies and attachments are never downloaded;
             </li>
             <li>
               • counts a message only when those headers point at an email this app sent for one of your campaigns. Everything else is skipped
               and forgotten;
             </li>
-            <li>• saves one thing for a match: that contact is marked Replied (or Bounced for a delivery failure), and their follow-ups stop.</li>
+            <li>
+              • for a match, marks the contact Replied (or Bounced for a delivery failure) and stops their follow-ups. For a reply, it then reads
+              the start of that one message (at most 64 KB, so attachments are usually not downloaded) and keeps the first 300 characters of the
+              reply text, without the quoted original, as a preview on the contact;
+            </li>
+            <li>
+              • once, for contacts marked Replied before previews existed, searches the Inbox for mail from that address and keeps the same
+              preview, only from a message that answers an email this app sent them.
+            </li>
           </ul>
           <p className="text-sm text-muted-foreground">
             Because it only follows campaign threads, a recruiter who writes to you in a brand-new email is not detected. Mark them Replied

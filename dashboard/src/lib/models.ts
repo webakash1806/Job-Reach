@@ -57,6 +57,11 @@ const contactSchema = new Schema(
     followUpCount: { type: Number, default: 0 },
     lastSentAt: Date,
     repliedAt: Date,
+    // Where the application stands, set by the user. Separate from `status`, which the sender relies on.
+    stage: { type: String, enum: ["", "applied", "interview", "offer", "rejected"], default: "" },
+    notes: { type: String, default: "", maxlength: 2000 },
+    // Start of the recruiter's reply. Unset = not looked for yet, "" = looked, nothing found.
+    replySnippet: String,
   },
   { timestamps: true }
 );

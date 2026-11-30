@@ -9,7 +9,7 @@ config();
 import { connectDB } from "../src/lib/db";
 import { Campaign, Contact, EmailJob, User } from "../src/lib/models";
 import { sendJob } from "../src/lib/mailer";
-import { checkReplies } from "../src/lib/imap";
+import { backfillReplies, checkReplies } from "../src/lib/imap";
 import { IMAP_CHECK_MINUTES } from "../src/lib/policy";
 
 const SEND_TICK_MS = 15_000;
@@ -152,6 +152,8 @@ async function imapTick() {
     try {
       const r = await checkReplies(String(u._id));
       if (r.replies || r.bounces) log(`${u.email}: ${r.replies} replies, ${r.bounces} bounces`);
+      const filled = await backfillReplies(String(u._id));
+      if (filled) log(`${u.email}: ${filled} older reply previews filled`);
     } catch (e) {
       const msg = (e as Error).message;
       await User.updateOne({ _id: u._id }, { lastImapError: msg, lastImapCheck: new Date() });

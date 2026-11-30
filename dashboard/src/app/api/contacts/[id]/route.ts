@@ -7,6 +7,8 @@ const Body = z.object({
   name: z.string().optional(),
   company: z.string().optional(),
   status: z.enum(["new", "queued", "sent", "replied", "bounced"]).optional(),
+  stage: z.enum(["", "applied", "interview", "offer", "rejected"]).optional(),
+  notes: z.string().max(2000).optional(),
 });
 
 export const PATCH = handler(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {

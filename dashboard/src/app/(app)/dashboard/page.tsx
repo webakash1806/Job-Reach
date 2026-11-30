@@ -5,14 +5,19 @@ import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
 import {
   ArrowRightIcon,
+  BellIcon,
+  BriefcaseIcon,
   CheckIcon,
-  ClockIcon,
+  FlameIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  NotebookPenIcon,
   InboxIcon,
   MailIcon,
   MegaphoneIcon,
   MessageSquareReplyIcon,
-  PlusIcon,
-  UsersIcon,
+  RefreshCwIcon,
+  UserRoundIcon,
 } from "lucide-react";
 import { EmptyState, StatusBadge } from "@/components/bits";
 import { Button } from "@/components/ui/button";
@@ -28,13 +33,19 @@ type Stats = {
   sent: number;
   replied: number;
   bounced: number;
+  stages: Record<Stage, number>;
+  unstaged: number;
+  applications: Application[];
   queued: number;
   failedToday: number;
   sentToday: number;
   days: { day: string; sent: number }[];
+  history: { date: string; sent: number }[];
   recent: { _id: string; email: string; name?: string; keyword?: string; createdAt: string; status: string }[];
   imap: { enabled: boolean; lastCheck?: string; error?: string };
 };
+type Stage = "applied" | "interview" | "offer" | "rejected";
+type Application = { _id: string; email: string; name?: string; company?: string; stage?: string; status: string; replySnippet?: string; notes?: string; updatedAt: string };
 type Campaign = { _id: string; name: string; status: "running" | "paused" | "done" | "cancelled"; total: number; counts: Record<string, number>; nextAt: string | null };
 type Me = { name: string; email: string; smtp: { hasPassword: boolean }; imap: { enabled: boolean } };
 type Extra = { me: Me; campaigns: Campaign[]; templates: number; resumes: number };
@@ -58,49 +69,96 @@ function until(d?: string | null) {
   return h < 24 ? `in ${h} h` : `in ${Math.round(h / 24)} d`;
 }
 
-/** a small line of the last 14 days, for a metric card */
-function Spark({ values }: { values: number[] }) {
-  const max = Math.max(1, ...values);
-  const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * 100},${30 - (v / max) * 26}`).join(" ");
+/** Where every tracked job stands: one bar, four tappable stages, and the live ones listed. */
+function Applications({ s }: { s: Stats }) {
+  const tracked = STAGES.reduce((a, st) => a + s.stages[st.key], 0);
   return (
-    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="h-8 w-24 overflow-visible" aria-hidden="true">
-      <polyline points={`0,32 ${pts} 100,32`} className="fill-primary/15 stroke-none" />
-      <polyline points={pts} className="fill-none stroke-primary" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-/** a ring for a percentage */
-function Ring({ pct }: { pct: number }) {
-  const r = 15, c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 36 36" className="size-10 -rotate-90" aria-hidden="true">
-      <circle cx="18" cy="18" r={r} className="fill-none stroke-muted" strokeWidth="4" />
-      <circle cx="18" cy="18" r={r} className="fill-none stroke-primary transition-[stroke-dasharray] duration-700" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(Math.min(pct, 100) / 100) * c} ${c}`} />
-    </svg>
-  );
-}
-
-function Metric({ icon: Icon, label, value, hint, children, accent }: { icon: React.ElementType; label: string; value: React.ReactNode; hint: React.ReactNode; children?: React.ReactNode; accent?: boolean }) {
-  return (
-    <Card className={cn("relative gap-0 overflow-hidden py-4", accent && "border-primary/30")}>
-      {accent && <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full bg-primary/15 blur-2xl" />}
-      <CardContent className="flex items-end justify-between gap-3 px-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className={cn("grid size-7 place-items-center rounded-md border bg-background", accent && "border-primary/30 text-primary")}>
-              <Icon className="size-3.5" />
-            </span>
-            {label}
-          </div>
-          <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
-          <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <BriefcaseIcon className="size-4 text-muted-foreground" />
+          Applications
+        </CardTitle>
+        <CardDescription>{tracked ? `${tracked} jobs tracked` : "Set a stage on a contact to track it here"}</CardDescription>
+        <CardAction>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/contacts">All <ArrowRightIcon /></Link>
+          </Button>
+        </CardAction>
+      </CardHeader>
+      {/* minmax(0,1fr): long notes truncate instead of widening the card on phones */}
+      <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={STAGES.map((st) => `${st.label} ${s.stages[st.key]}`).join(", ")}>
+          {STAGES.map((st) =>
+            s.stages[st.key] ? <div key={st.key} className={cn("h-full transition-[flex-grow] duration-700", st.bar)} style={{ flexGrow: s.stages[st.key] }} /> : null
+          )}
         </div>
-        {children}
+
+        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+          {STAGES.map((st) => (
+            <Link key={st.key} href={`/contacts?stage=${st.key}`} className={cn("grid min-h-20 gap-1 rounded-xl bg-background/60 p-3", tap)}>
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className={cn("size-2 rounded-full", st.bar)} />
+                {st.label}
+              </span>
+              <span className="text-2xl font-semibold tracking-tight tabular-nums">{s.stages[st.key]}</span>
+            </Link>
+          ))}
+        </div>
+
+        {s.unstaged > 0 && (
+          <Link href="/contacts?status=replied" className={cn("flex min-h-11 items-center gap-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm", tap)}>
+            <MessageSquareReplyIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span className="flex-1">
+              <span className="font-medium">{s.unstaged} {s.unstaged === 1 ? "reply needs" : "replies need"} a stage.</span>{" "}
+              <span className="text-muted-foreground">Mark them Interview, Offer or Rejected.</span>
+            </span>
+            <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        )}
+
+        {s.applications.length > 0 && (
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
+            {s.applications.map((a) => {
+              const st = stageMeta(a.stage);
+              return (
+                <li key={a._id}>
+                  <Link href={`/contacts?q=${encodeURIComponent(a.email)}`} className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent/50 active:bg-accent">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background/60 text-xs font-semibold">{initials(a.name, a.email)}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {a.name || a.email}
+                        {a.company && <span className="font-normal text-muted-foreground"> · {a.company}</span>}
+                      </p>
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {a.notes ? <NotebookPenIcon className="size-3 shrink-0" /> : null}
+                        <span className="truncate">{a.notes || (a.replySnippet ? `“${a.replySnippet}”` : fmtRelative(a.updatedAt))}</span>
+                      </p>
+                    </div>
+                    <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium", st ? st.chip : "border-amber-500/40 text-amber-600 dark:text-amber-400")}>
+                      {st ? st.label : "Set stage"}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );
 }
+
+const STAGES: { key: Stage; label: string; bar: string; chip: string }[] = [
+  { key: "applied", label: "Applied", bar: "bg-foreground/35", chip: "border-border text-muted-foreground" },
+  { key: "interview", label: "Interview", bar: "bg-primary", chip: "border-primary/40 bg-primary/10 text-primary" },
+  { key: "offer", label: "Offer", bar: "bg-emerald-500", chip: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  { key: "rejected", label: "Rejected", bar: "bg-rose-500/70", chip: "border-rose-500/30 text-rose-600 dark:text-rose-400" },
+];
+const stageMeta = (k?: string) => STAGES.find((x) => x.key === k);
+
+// one press/hover feel for every tappable card on this page
+const tap = "transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-foreground/20 active:translate-y-0 active:scale-[0.98]";
 
 const CAMPAIGN_STATE: Record<Campaign["status"], { label: string; dot: string }> = {
   running: { label: "Sending", dot: "bg-emerald-500 animate-pulse" },
@@ -108,6 +166,374 @@ const CAMPAIGN_STATE: Record<Campaign["status"], { label: string; dot: string }>
   done: { label: "Done", dot: "bg-muted-foreground" },
   cancelled: { label: "Cancelled", dot: "bg-destructive" },
 };
+
+/** A slim segmented arc: one tick per step, the filled ones in the brand colour. */
+function Gauge({ value, of, label }: { value: number; of: number; label: string }) {
+  const N = 32;
+  const filled = of ? Math.round(Math.min(value / of, 1) * N) : 0;
+  return (
+    <div className="relative mx-auto mt-3 w-full max-w-[250px]">
+      <svg viewBox="0 0 200 108" className="w-full" aria-hidden="true">
+        {Array.from({ length: N }, (_, i) => {
+          const a = Math.PI + (i / (N - 1)) * Math.PI; // left to right over the top
+          const [c, sn] = [Math.cos(a), Math.sin(a)];
+          return (
+            <line
+              key={i}
+              x1={100 + c * 76}
+              y1={102 + sn * 76}
+              x2={100 + c * 94}
+              y2={102 + sn * 94}
+              strokeWidth={5}
+              strokeLinecap="round"
+              className={cn("transition-[stroke] duration-500", i < filled ? "stroke-primary" : "stroke-foreground/[0.07]")}
+              style={{ transitionDelay: `${i * 20}ms` }}
+            />
+          );
+        })}
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 text-center">
+        <p className="leading-none">
+          <span className="text-[34px] font-normal tracking-tight tabular-nums">{value}</span>
+          <span className="ml-1 text-xs text-muted-foreground tabular-nums">/ {of}</span>
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+// panels carry their own fill on the darker page, no border (the phone style)
+const panel = "rounded-2xl bg-muted/50 p-4 dark:bg-card";
+
+function GaugeCard({ icon: Icon, title, desc, value, of, label, trio }: { icon: React.ElementType; title: string; desc: string; value: number; of: number; label: string; trio: [string, number][] }) {
+  return (
+    <section className={panel}>
+      <p className="flex items-center gap-1.5 text-sm font-medium">
+        <Icon className="size-3.5 text-primary" />
+        {title}
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
+      <Gauge value={value} of={of} label={label} />
+      <div className="mt-5 grid grid-cols-3 gap-2">
+        {trio.map(([k, v]) => (
+          <div key={k} className="text-center">
+            <p className="text-lg leading-tight font-normal tabular-nums">{v}</p>
+            <p className="text-[11px] text-muted-foreground">{k}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const PHONE_TABS = [
+  { id: "apps", label: "Applications" },
+  { id: "outreach", label: "Outreach" },
+  { id: "campaigns", label: "Campaigns" },
+  { id: "recent", label: "Recent" },
+] as const;
+
+const SWAP_MS = 3200;
+/**
+ * Every day in the strip swaps on one shared beat. Each one sets its start from the wall clock
+ * when it appears, so a day that redraws (new week, a reload) joins in step with the others.
+ */
+function useSwapDelays() {
+  const [t] = useState(() => Date.now() % SWAP_MS);
+  return { first: { animationDelay: `-${t}ms` }, second: { animationDelay: `-${(t + SWAP_MS / 2) % SWAP_MS}ms` } };
+}
+const SWAP = "motion-safe:animate-[swap_3.2s_ease-in-out_infinite]";
+
+/** One day: its ring (filled to its share of the busiest day) and its count take turns. With reduced motion, just the count. */
+function DayRing({ n, pct, light }: { n: number; pct: number; light?: boolean }) {
+  const r = 11, c = 2 * Math.PI * r;
+  const d = useSwapDelays();
+  return (
+    <span className="relative grid size-7 place-items-center">
+      <span className={cn("absolute inset-0", SWAP, "motion-reduce:hidden")} style={d.first} aria-hidden="true">
+        <svg viewBox="0 0 28 28" className="size-7 -rotate-90">
+          <circle cx="14" cy="14" r={r} className={cn("fill-none", light ? "stroke-[#2d5cf0]/20" : "stroke-white/20")} strokeWidth="2.5" />
+          {pct > 0 && (
+            <circle
+              cx="14"
+              cy="14"
+              r={r}
+              className={cn("fill-none motion-safe:animate-[ring-fill_.9s_ease-out_both]", light ? "stroke-[#2d5cf0]" : "stroke-white")}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray={c}
+              strokeDashoffset={c * (1 - pct)}
+              style={{ "--ring-c": c } as React.CSSProperties}
+            />
+          )}
+        </svg>
+      </span>
+      <span className={cn("absolute inset-0 grid place-items-center text-sm tabular-nums opacity-0 motion-reduce:opacity-100", light && "font-semibold", SWAP)} style={d.second}>
+        {n}
+      </span>
+    </span>
+  );
+}
+
+/** The busiest day: a flickering flame and its count take turns, on the same beat as the rings. */
+function FlameSwap({ n }: { n: number }) {
+  const d = useSwapDelays();
+  return (
+    <span className="relative grid size-7 place-items-center">
+      <span className={cn("grid place-items-center", SWAP, "motion-reduce:hidden")} style={d.first} aria-hidden="true">
+        <FlameIcon className="size-6 origin-bottom fill-orange-400 text-orange-500 motion-safe:animate-[flicker_.7s_ease-in-out_infinite]" />
+      </span>
+      <span className={cn("absolute inset-0 grid place-items-center text-sm font-semibold tabular-nums opacity-0 motion-reduce:opacity-100", SWAP)} style={d.second}>
+        {n}
+      </span>
+    </span>
+  );
+}
+
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * Emails sent each day, on the blue header: seven days with today in the fifth slot,
+ * arrows step a week at a time through the history.
+ */
+function WeekStrip({ history }: { history: { date: string; sent: number }[] }) {
+  const [back, setBack] = useState(0); // weeks before this one
+  const maxBack = Math.max(0, Math.floor((history.length - 5) / 7));
+  const sent = new Map(history.map((h) => [h.date, h.sent]));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() + i - 4 - 7 * back);
+    return d;
+  });
+  const counts = days.map((d) => (d > today ? 0 : sent.get(ymd(d)) ?? 0));
+  const top = Math.max(...counts); // the busiest day in view gets the flame
+  const max = Math.max(1, top);
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(undefined, o);
+  const title = back === 0
+    ? `Today, ${fmt(today, { day: "numeric", month: "long", year: "numeric" })}`
+    : `${fmt(days[0], { day: "numeric", month: "short" })} – ${fmt(days[6], { day: "numeric", month: "short" })}`;
+  const arrow = "grid size-11 place-items-center rounded-full text-white/75 transition-[color,transform] hover:text-white active:scale-90 disabled:opacity-30";
+
+  return (
+    <section className="mt-2" aria-label="Emails sent each day">
+      <div className="flex items-center justify-between">
+        <button type="button" className={arrow} onClick={() => setBack(back + 1)} disabled={back >= maxBack} aria-label="Previous week">
+          <ChevronLeftIcon className="size-4" />
+        </button>
+        <p className="text-sm font-medium">{title}</p>
+        <button type="button" className={arrow} onClick={() => setBack(back - 1)} disabled={back === 0} aria-label="Next week">
+          <ChevronRightIcon className="size-4" />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 rounded-2xl bg-black/20 p-1.5">
+        {days.map((d) => {
+          const isToday = d.getTime() === today.getTime();
+          const future = d > today;
+          const n = sent.get(ymd(d)) ?? 0;
+          return (
+            <div
+              key={ymd(d)}
+              aria-label={future ? undefined : `${fmt(d, { weekday: "long" })}: ${n} sent`}
+              className={cn("mx-auto flex w-10 flex-col items-center gap-0.5 rounded-full py-2", isToday && "bg-white text-[#2d5cf0] shadow-md shadow-black/20")}
+            >
+              {/* the date, then the day's three-letter name, then its ring or flame */}
+              <span className={cn("text-sm leading-none font-semibold tabular-nums", !isToday && (future ? "text-white/60" : "text-white"))}>{d.getDate()}</span>
+              <span className={cn("mb-0.5 text-[11px]", isToday ? "font-medium" : "text-white/65")}>{fmt(d, { weekday: "short" }).slice(0, 3)}</span>
+              {future ? (
+                <span className="size-7 rounded-full border-[2.5px] border-white/10" aria-hidden="true" />
+              ) : n > 0 && n === top ? (
+                <FlameSwap n={n} />
+              ) : (
+                <DayRing n={n} pct={n / max} light={isToday} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const PILL = {
+  green: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400",
+  amber: "border-amber-500/50 text-amber-600 dark:text-amber-400",
+  blue: "border-primary/50 text-primary",
+  rose: "border-rose-500/50 text-rose-600 dark:text-rose-400",
+  muted: "border-foreground/15 text-muted-foreground",
+} as const;
+
+/** The phone home: greeting and the week of sends, tabs, one gauge, a to-do list, and the reply check. */
+function MobileHome({ s, name, replyRate, setupCard, chartCard, campaignsCard, recentCard }: { s: Stats | null; name?: string; replyRate: number; setupCard: React.ReactNode; chartCard: React.ReactNode; campaignsCard: React.ReactNode; recentCard: React.ReactNode }) {
+  const [tab, setTab] = useState<(typeof PHONE_TABS)[number]["id"]>("apps");
+  if (!s) return <><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-32 rounded-2xl" /><Skeleton className="h-80 rounded-2xl" /></>;
+
+  const inProgress = s.stages.applied + s.stages.interview + s.stages.offer;
+  const sumSent = (a: { sent: number }[]) => a.reduce((n, d) => n + d.sent, 0);
+  const thisWeek = sumSent(s.history.slice(-7));
+  const lastWeek = sumSent(s.history.slice(-14, -7));
+  const todo: { label: string; value: number; unit: string; href: string; pill: string; tone: keyof typeof PILL }[] = [
+    { label: "Replies to sort", value: s.unstaged, unit: s.unstaged === 1 ? "reply" : "replies", href: "/contacts?status=replied", ...(s.unstaged ? { pill: "Review", tone: "amber" } : { pill: "All sorted", tone: "green" }) },
+    { label: "Scheduled to send", value: s.queued, unit: s.queued === 1 ? "email" : "emails", href: "/sent", ...(s.queued ? { pill: "Sending", tone: "blue" } : { pill: "Idle", tone: "muted" }) },
+    { label: "Failed today", value: s.failedToday, unit: s.failedToday === 1 ? "email" : "emails", href: "/sent", ...(s.failedToday ? { pill: "Retry", tone: "rose" } : { pill: "All good", tone: "green" }) },
+  ];
+  const first = name?.split(" ")[0];
+  const hello = { "Good morning": "Morning", "Good afternoon": "Afternoon", "Good evening": "Evening" }[greeting()];
+  const imap = !s.imap.enabled ? { label: "Off", dot: "bg-muted-foreground/60", text: "text-muted-foreground" }
+    : s.imap.error ? { label: "Error", dot: "bg-destructive", text: "text-destructive" }
+    : { label: "Active", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" };
+
+  return (
+    <>
+      {/* greeting and the week of sends: one blue block, flush with the top and sides, rounded at the bottom */}
+      <div
+        className="brand-fill -mx-2.5 -mt-4 rounded-b-3xl !border-0 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 text-white @lg:mx-0 @lg:mt-0 @lg:rounded-3xl @lg:px-6 @lg:pt-5 @lg:pb-5"
+        // the button's colours, but deeper at the top and no top highlight: this block meets the screen's top edge
+        style={{ backgroundImage: "linear-gradient(to bottom, #2453e8, #4a78fb)", boxShadow: "0 12px 28px -14px rgb(45 92 240 / 0.7)" }}
+      >
+      <div className="@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] @4xl:items-center @4xl:gap-10">
+      <div className="@4xl:self-center">
+      <header className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-end justify-center overflow-hidden rounded-full bg-white/20 ring-2 ring-white/25" aria-hidden="true">
+          {/* neutral avatar: a head-and-shoulders figure, no name or photo needed */}
+          <UserRoundIcon className="size-8 translate-y-1 fill-white/90 stroke-white/0" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] font-medium @lg:text-xl">{hello}{first ? `, ${first}` : ""}!</h1>
+          <p className="flex items-center gap-1.5 text-xs text-white/75">
+            <MailIcon className="size-3" />
+            {s.sentToday} sent today
+            <span aria-hidden="true">•</span>
+            <BriefcaseIcon className="size-3" />
+            {inProgress} in progress
+          </p>
+        </div>
+        <Link href="/contacts?status=replied" aria-label={s.unstaged ? `${s.unstaged} replies need a stage` : "Replies"} className="relative grid size-11 shrink-0 place-items-center transition-transform active:scale-90">
+          <BellIcon className="size-5" />
+          {s.unstaged > 0 && <span className="absolute top-1.5 right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold text-white ring-2 ring-[#4a78fb]">{s.unstaged}</span>}
+        </Link>
+      </header>
+
+      {/* wide screens: three headline numbers fill the space beside the week */}
+      <dl className="mt-6 hidden grid-cols-3 gap-6 @4xl:grid">
+        {[
+          { label: "Sent this week", value: thisWeek, hint: lastWeek ? `${thisWeek >= lastWeek ? "+" : ""}${thisWeek - lastWeek} on last week` : "First week" },
+          { label: "Reply rate", value: `${replyRate}%`, hint: `${s.replied} of ${s.sent} emailed` },
+          { label: "Interviews & offers", value: s.stages.interview + s.stages.offer, hint: `${s.stages.offer} ${s.stages.offer === 1 ? "offer" : "offers"}` },
+        ].map((m) => (
+          <div key={m.label}>
+            <dt className="text-xs text-white/70">{m.label}</dt>
+            <dd className="mt-0.5 text-2xl font-medium tracking-tight tabular-nums">{m.value}</dd>
+            <dd className="text-xs text-white/70">{m.hint}</dd>
+          </div>
+        ))}
+      </dl>
+      </div>
+
+      <WeekStrip history={s.history} />
+      </div>
+      </div>
+
+      {/* phones: setup sits above the tabs; wide screens: in the side column */}
+      {setupCard && <div className="@4xl:hidden">{setupCard}</div>}
+
+      <div className="grid gap-3 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @4xl:items-start @4xl:gap-4">
+      <div className="flex min-w-0 flex-col gap-3">
+
+      {/* tabs */}
+      <div role="tablist" aria-label="Dashboard view" className="-mx-2.5 flex gap-1 overflow-x-auto px-2.5 [scrollbar-width:none] @lg:mx-0 @lg:px-0 [&::-webkit-scrollbar]:hidden">
+        {PHONE_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "h-8 shrink-0 rounded-full border px-3.5 text-[13px] transition-[color,border-color,transform] active:scale-95",
+              tab === t.id ? "border-foreground/25 text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "apps" && (
+        <>
+          <GaugeCard
+            icon={MessageSquareReplyIcon}
+            title="Replies"
+            desc="Recruiters who wrote back, out of everyone you emailed."
+            value={s.replied}
+            of={s.sent}
+            label={`${replyRate}% reply rate`}
+            trio={[["Interview", s.stages.interview], ["Offer", s.stages.offer], ["Rejected", s.stages.rejected]]}
+          />
+          <Applications s={s} />
+        </>
+      )}
+      {tab === "outreach" && (
+        <>
+          <GaugeCard
+            icon={MailIcon}
+            title="Outreach"
+            desc="How many of the emails you collected you have written to."
+            value={s.sent}
+            of={s.total}
+            label="Emailed"
+            trio={[["Today", s.sentToday], ["In queue", s.queued], ["Bounced", s.bounced]]}
+          />
+          {chartCard}
+        </>
+      )}
+      {tab === "campaigns" && campaignsCard}
+      {tab === "recent" && recentCard}
+      </div>
+
+      {/* side column */}
+      <div className="flex min-w-0 flex-col gap-3">
+      {setupCard && <div className="hidden @container @4xl:block">{setupCard}</div>}
+
+      {/* what needs the user today */}
+      <section className={panel}>
+        <p className="text-sm font-medium">To do</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">What needs you today.</p>
+        <ul className="mt-1 grid">
+          {todo.map((t) => (
+            <li key={t.label}>
+              <Link href={t.href} className="flex min-h-14 items-end justify-between gap-3 py-2 transition-opacity active:opacity-70">
+                <span>
+                  <span className="block text-xs text-muted-foreground">{t.label}</span>
+                  <span className="text-xl leading-tight tabular-nums">{t.value}</span>
+                  <span className="ml-1 text-xs text-muted-foreground">{t.unit}</span>
+                </span>
+                <span className={cn("mb-1 shrink-0 rounded-full border px-3 py-0.5 text-xs", PILL[t.tone])}>{t.pill}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* reply check */}
+      <Link href="/settings?tab=imap" className={cn(panel, "grid gap-2", tap)}>
+        <p className="flex items-center gap-2 text-sm">
+          Reply check
+          <span className={cn("size-1.5 rounded-full", imap.dot)} />
+          <span className={imap.text}>{imap.label}</span>
+        </p>
+        <p className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span className="truncate">{s.imap.error ? s.imap.error : s.imap.lastCheck ? `Last checked ${fmtRelative(s.imap.lastCheck)}` : s.imap.enabled ? "First check soon" : "Turn it on to see replies here"}</span>
+          <RefreshCwIcon className="size-4 shrink-0" />
+        </p>
+      </Link>
+      </div>
+      </div>
+    </>
+  );
+}
 
 export default function DashboardPage() {
   const [s, setS] = useState<Stats | null>(null);
@@ -133,7 +559,6 @@ export default function DashboardPage() {
 
   const replyRate = s && s.sent ? Math.round((s.replied / s.sent) * 1000) / 10 : 0;
   const active = x?.campaigns.filter((c) => c.status === "running" || c.status === "paused") ?? [];
-  const nextSend = x?.campaigns.filter((c) => c.status === "running" && c.nextAt).map((c) => c.nextAt!).sort()[0];
 
   // what is left to set up; the card hides once every step is done
   const steps = x && s
@@ -148,54 +573,9 @@ export default function DashboardPage() {
     : [];
   const doneSteps = steps.filter((st) => st.done).length;
 
-  const funnel = s
-    ? [
-        { label: "Collected", value: s.total, of: s.total },
-        { label: "Emailed", value: s.sent, of: s.total },
-        { label: "Replied", value: s.replied, of: s.total },
-      ]
-    : [];
 
-  return (
-    <>
-      {/* greeting */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
-            {greeting()}
-            {x?.me.name ? `, ${x.me.name.split(" ")[0]}` : ""}
-          </h1>
-          <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <span className={cn("size-2 rounded-full", s?.imap.enabled ? (s.imap.error ? "bg-destructive" : "bg-emerald-500") : "bg-muted-foreground/50")} />
-            {!s
-              ? "Loading..."
-              : s.imap.enabled
-                ? s.imap.error
-                  ? `Reply check failed: ${s.imap.error}`
-                  : `Inbox checked ${s.imap.lastCheck ? fmtRelative(s.imap.lastCheck) : "soon"}`
-                : "Reply detection is off"}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/sent">Open Sent</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/campaigns/new">
-              <PlusIcon />
-              New campaign
-            </Link>
-          </Button>
-        </div>
-      </div>
-
-      {err && <p className="text-sm text-destructive">{err}</p>}
-
-      {/* setup, until it is all done */}
-      {steps.length > 0 && doneSteps < steps.length && (
+  // cards shown on both the phone and the wide layout
+  const setupCard = steps.length > 0 && doneSteps < steps.length && (
         <Card className="gap-4 py-4">
           <CardHeader className="px-4">
             <CardTitle className="text-base">Finish setting up</CardTitle>
@@ -204,13 +584,14 @@ export default function DashboardPage() {
               <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${(doneSteps / steps.length) * 100}%` }} />
             </div>
           </CardHeader>
-          <CardContent className="grid gap-2 px-4 @2xl:grid-cols-3">
-            {steps.map((st) => (
+          {/* phones: one swipeable row, unfinished steps first; wider: a grid */}
+          <CardContent className="flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none] @2xl:grid @2xl:grid-cols-3 @2xl:overflow-visible [&::-webkit-scrollbar]:hidden">
+            {[...steps].sort((a, b) => Number(a.done) - Number(b.done)).map((st) => (
               <Link
                 key={st.label}
                 href={st.href}
                 className={cn(
-                  "group flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors hover:border-foreground/20 hover:bg-accent/40",
+                  "group flex min-h-11 min-w-[72%] shrink-0 snap-start items-center gap-3 rounded-lg bg-background/60 px-3 py-2.5 text-sm transition-colors hover:bg-accent/40 active:scale-[0.98] @2xl:min-w-0",
                   st.done && "text-muted-foreground",
                 )}
               >
@@ -223,33 +604,8 @@ export default function DashboardPage() {
             ))}
           </CardContent>
         </Card>
-      )}
-
-      {/* metrics */}
-      <div className="grid gap-4 @lg:grid-cols-2 @5xl:grid-cols-4">
-        {s ? (
-          <>
-            <Metric icon={UsersIcon} label="Emails collected" value={s.total} hint={`${s.new} not contacted yet`} />
-            <Metric icon={MailIcon} label="Emailed" value={s.sent} hint={`${s.sentToday} today`} accent>
-              <Spark values={s.days.map((d) => d.sent)} />
-            </Metric>
-            <Metric icon={MessageSquareReplyIcon} label="Replies" value={s.replied} hint={s.sent ? `${replyRate}% reply rate` : "No sends yet"}>
-              <Ring pct={replyRate} />
-            </Metric>
-            <Metric
-              icon={ClockIcon}
-              label="In queue"
-              value={s.queued}
-              hint={s.failedToday ? <span className="text-destructive">{s.failedToday} failed today</span> : nextSend ? `Next email ${until(nextSend)}` : "Nothing scheduled"}
-            />
-          </>
-        ) : (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[122px] rounded-xl" />)
-        )}
-      </div>
-
-      {/* sends over time, and how collected emails turn into replies */}
-      <div className="grid gap-4 @4xl:grid-cols-[1.7fr_1fr]">
+      );
+  const chartCard = (
         <Card>
           <CardHeader>
             <CardTitle>Emails sent</CardTitle>
@@ -263,7 +619,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {s ? (
-              <ChartContainer config={chartConfig} className="h-56 w-full">
+              <ChartContainer config={chartConfig} className="h-44 w-full md:h-56">
                 <AreaChart data={s.days} margin={{ left: 4, right: 4, top: 8 }}>
                   <defs>
                     <linearGradient id="sentFill" x1="0" y1="0" x2="0" y2="1">
@@ -282,41 +638,8 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>From collected to replied</CardTitle>
-            <CardDescription>Every email you have collected</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-5">
-            {s ? (
-              funnel.map((f, i) => {
-                const pct = f.of ? (f.value / f.of) * 100 : 0;
-                return (
-                  <div key={f.label} className="grid gap-2">
-                    <div className="flex items-baseline justify-between text-sm">
-                      <span className="text-muted-foreground">{f.label}</span>
-                      <span>
-                        <span className="font-semibold tabular-nums">{f.value}</span>
-                        {i > 0 && <span className="ml-2 text-xs text-muted-foreground tabular-nums">{Math.round(pct)}%</span>}
-                      </span>
-                    </div>
-                    <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-                      <div className={cn("h-full rounded-full transition-[width] duration-700", i === 2 ? "bg-primary" : i === 1 ? "bg-primary/60" : "bg-foreground/25")} style={{ width: `${Math.max(pct, f.value ? 3 : 0)}%` }} />
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <Skeleton className="h-40 w-full" />
-            )}
-            {s && s.bounced > 0 && <p className="text-xs text-muted-foreground">{s.bounced} bounced and were taken out of follow-ups.</p>}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* campaigns and the newest contacts */}
-      <div className="grid gap-4 @4xl:grid-cols-[1.3fr_1fr]">
+  );
+  const campaignsCard = (
         <Card>
           <CardHeader>
             <CardTitle>Active campaigns</CardTitle>
@@ -343,7 +666,7 @@ export default function DashboardPage() {
                   const st = CAMPAIGN_STATE[c.status];
                   return (
                     <li key={c._id}>
-                      <Link href={`/campaigns/${c._id}`} className="grid gap-2 rounded-lg border p-3 transition-colors hover:border-foreground/20 hover:bg-accent/40">
+                      <Link href={`/campaigns/${c._id}`} className="grid gap-2 rounded-lg bg-background/60 p-3 transition-colors hover:bg-accent/40">
                         <div className="flex items-center justify-between gap-3">
                           <span className="truncate font-medium">{c.name}</span>
                           <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -366,7 +689,8 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
-
+  );
+  const recentCard = (
         <Card>
           <CardHeader>
             <CardTitle>Recently collected</CardTitle>
@@ -385,10 +709,10 @@ export default function DashboardPage() {
                 <Link href="/extension" className="underline underline-offset-4">Install the Chrome extension</Link> and press Start on LinkedIn.
               </EmptyState>
             ) : (
-              <ul className="grid">
+              <ul className="grid @3xl:grid-cols-2 @3xl:gap-x-8">
                 {s.recent.map((c) => (
                   <li key={c._id} className="flex items-center gap-3 border-b py-2.5 text-sm last:border-0">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full border bg-muted text-[11px] font-semibold">{initials(c.name, c.email)}</span>
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-background/60 text-[11px] font-semibold">{initials(c.name, c.email)}</span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{c.name || c.email}</p>
                       <p className="truncate text-xs text-muted-foreground">
@@ -402,6 +726,15 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
+  );
+
+  return (
+    <>
+      {err && <p className="text-sm text-destructive">{err}</p>}
+
+      {/* one design at every width: an app-style home that spreads into two columns on wide screens */}
+      <div className="flex flex-col gap-3 @lg:gap-4 [&_[data-slot=card]]:rounded-2xl [&_[data-slot=card]]:bg-muted/50 dark:[&_[data-slot=card]]:bg-card [&_[data-slot=card]]:ring-0 [&_[data-slot=card-title]]:text-sm">
+        <MobileHome s={s} name={x?.me.name} replyRate={replyRate} setupCard={setupCard} chartCard={chartCard} campaignsCard={campaignsCard} recentCard={recentCard} />
       </div>
     </>
   );

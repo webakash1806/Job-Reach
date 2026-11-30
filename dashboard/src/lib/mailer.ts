@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import dns from "node:dns/promises";
 import nodemailer from "nodemailer";
 import { decrypt } from "./crypto";
 import { Contact, EmailJob, Resume, Template, User, type UserDoc } from "./models";
@@ -46,6 +47,27 @@ export function toHtml(body: string) {
     .join("")}</div>`;
 }
 
+// ponytail: unbounded per-process cache, fine for a few thousand domains; add a TTL if the worker runs for months.
+const mxCache = new Map<string, boolean>();
+const NO_RECORD = new Set(["ENOTFOUND", "ENODATA"]);
+
+/**
+ * Whether a domain can receive mail: it has MX records, or (RFC 5321 fallback) an A record.
+ * Only "no such domain / no records" counts as no; any other DNS error lets the send go ahead.
+ */
+export async function canReceive(domain: string) {
+  const d = domain.toLowerCase();
+  const hit = mxCache.get(d);
+  if (hit !== undefined) return hit;
+  const has = (p: Promise<unknown[]>) =>
+    p.then((r) => r.length > 0, (e: NodeJS.ErrnoException) => (NO_RECORD.has(e.code || "") ? false : null));
+  let ok = await has(dns.resolveMx(d));
+  if (ok === false) ok = await has(dns.resolve4(d));
+  if (ok === null) return true; // DNS trouble: don't block, don't cache
+  mxCache.set(d, ok);
+  return ok;
+}
+
 function newMessageId(from: string) {
   const domain = from.split("@")[1] || "mail.local";
   return `<${crypto.randomUUID()}@${domain}>`;
@@ -64,6 +86,14 @@ export async function sendJob(jobId: string) {
     Template.findById(job.templateId),
   ]);
   if (!user || !contact || !template) throw new Error("Missing user, contact or template");
+
+  // A domain with no mail server would only bounce and hurt the sender's reputation.
+  const domain = contact.email.split("@")[1] || "";
+  if (!(await canReceive(domain))) {
+    contact.status = "bounced";
+    await contact.save();
+    throw new Error(`Invalid address: no mail server for ${domain}`); // worker treats "invalid" as permanent
+  }
 
   const vars = { name: contact.name, email: contact.email, company: contact.company };
   const text = render(template.body, vars);

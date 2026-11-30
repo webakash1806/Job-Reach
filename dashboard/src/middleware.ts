@@ -3,8 +3,9 @@ import { ACCESS_COOKIE, redirectTo, verifyAccess } from "@/lib/session";
 
 // Reachable without an access token. /api/auth/* includes refresh and logout,
 // which authenticate with the refresh cookie (only ever sent to /api/auth).
+// Install files (manifest, service worker, offline page, icons) load before anyone signs in.
 // /.well-known: nothing is published there, so those paths answer 404 instead of the sign-in redirect.
-const PUBLIC = ["/assets", "/login", "/privacy", "/blog", "/robots.txt", "/sitemap.xml", "/llms.txt", "/.well-known", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/ingest"];
+const PUBLIC = ["/manifest.webmanifest", "/sw.js", "/offline.html", "/icons", "/assets", "/login", "/privacy", "/blog", "/robots.txt", "/sitemap.xml", "/llms.txt", "/.well-known", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/ingest"];
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

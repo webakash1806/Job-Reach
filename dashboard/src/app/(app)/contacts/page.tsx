@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
-import { DownloadIcon, ExternalLinkIcon, InboxIcon, PlusIcon, SearchIcon, SendIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { DownloadIcon, ExternalLinkIcon, InboxIcon, NotebookPenIcon, PlusIcon, SearchIcon, SendIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/bits";
 import { DataTable, SortHeader, selectColumn } from "@/components/data-table";
@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, CAMPAIGN_IDS_KEY, fmtDate } from "@/lib/api";
 import { UNCONTACTED_RETENTION_DAYS } from "@/lib/policy";
@@ -38,8 +39,18 @@ type Contact = {
   createdAt: string;
   lastSentAt?: string;
   followUpCount?: number;
+  stage?: string;
+  notes?: string;
+  replySnippet?: string;
 };
 
+const STAGES = [
+  ["none", "—"],
+  ["applied", "Applied"],
+  ["interview", "Interview"],
+  ["offer", "Offer"],
+  ["rejected", "Rejected"],
+] as const;
 
 
 function parseCsv(text: string) {
@@ -63,25 +74,28 @@ function parseCsv(text: string) {
 
 function toCsv(rows: Contact[]) {
   const esc = (v?: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const head = ["email", "name", "company", "keyword", "status", "postUrl", "collected"];
-  return [head.join(","), ...rows.map((r) => [r.email, r.name, r.company, r.keyword, r.status, r.postUrl, r.createdAt].map(esc).join(","))].join("\n");
+  const head = ["email", "name", "company", "keyword", "status", "stage", "notes", "postUrl", "collected"];
+  return [head.join(","), ...rows.map((r) => [r.email, r.name, r.company, r.keyword, r.status, r.stage, r.notes, r.postUrl, r.createdAt].map(esc).join(","))].join("\n");
 }
 
 export default function ContactsPage() {
   const router = useRouter();
+  const params = useSearchParams(); // the dashboard links here with ?stage=, ?status= or ?q=
   const [rows, setRows] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("all");
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const [status, setStatus] = useState(params.get("status") ?? "all");
+  const [stage, setStage] = useState(params.get("stage") ?? "all");
   const [sel, setSel] = useState<RowSelectionState>({});
   const [addOpen, setAddOpen] = useState(false);
+  const [notesFor, setNotesFor] = useState<Contact | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const p = new URLSearchParams({ status, ...(q ? { q } : {}) });
+      const p = new URLSearchParams({ status, stage, ...(q ? { q } : {}) });
       const d = await api<{ contacts: Contact[] }>(`/api/contacts?${p}`);
       setRows(d.contacts);
     } catch (e) {
@@ -89,7 +103,17 @@ export default function ContactsPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, status]);
+  }, [q, status, stage]);
+
+  const setRowStage = useCallback(async (id: string, v: string) => {
+    const value = v === "none" ? "" : v;
+    try {
+      await api(`/api/contacts/${id}`, { method: "PATCH", json: { stage: value } });
+      setRows((rs) => rs.map((r) => (r._id === id ? { ...r, stage: value } : r)));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -172,6 +196,35 @@ export default function ContactsPage() {
           <div className="grid gap-1">
             <StatusBadge status={row.original.status} />
             {!!row.original.followUpCount && <span className="text-xs text-muted-foreground">{row.original.followUpCount} follow-up</span>}
+            {row.original.replySnippet && <p className="line-clamp-2 max-w-60 text-xs text-muted-foreground">“{row.original.replySnippet}”</p>}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "stage",
+        header: "Stage",
+        cell: ({ row }) => (
+          <div className="flex items-center gap-1">
+          <Select value={row.original.stage || "none"} onValueChange={(v) => setRowStage(row.original._id, String(v))}>
+            <SelectTrigger size="sm" className="w-32" aria-label="Application stage">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STAGES.map(([v, l]) => (
+                <SelectItem key={v} value={v}>{l}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={row.original.notes ? "text-foreground" : "text-muted-foreground"}
+            aria-label={row.original.notes ? "Edit notes" : "Add notes"}
+            title={row.original.notes || "Add notes"}
+            onClick={() => setNotesFor(row.original)}
+          >
+            <NotebookPenIcon />
+          </Button>
           </div>
         ),
       },
@@ -181,7 +234,7 @@ export default function ContactsPage() {
         cell: ({ getValue }) => <span className="whitespace-nowrap text-xs text-muted-foreground">{fmtDate(getValue() as string)}</span>,
       },
     ],
-    []
+    [setRowStage]
   );
 
   return (
@@ -220,6 +273,17 @@ export default function ContactsPage() {
             <SelectItem value="bounced">Bounced</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={stage} onValueChange={(v) => setStage(String(v))}>
+          <SelectTrigger className="sm:w-44" aria-label="Filter by stage">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All stages</SelectItem>
+            {STAGES.slice(1).map(([v, l]) => (
+              <SelectItem key={v} value={v}>{l}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {selectedIds.length > 0 && (
           <div className="flex gap-2 sm:ml-auto">
             <Button onClick={emailSelected}>
@@ -248,6 +312,11 @@ export default function ContactsPage() {
       />
 
       <AddContactDialog open={addOpen} onOpenChange={setAddOpen} onAdded={load} />
+      <NotesDialog
+        contact={notesFor}
+        onClose={() => setNotesFor(null)}
+        onSaved={(id, notes) => setRows((rs) => rs.map((r) => (r._id === id ? { ...r, notes } : r)))}
+      />
 
       <AlertDialog open={confirmDel} onOpenChange={setConfirmDel}>
         <AlertDialogContent>
@@ -307,6 +376,51 @@ function AddContactDialog({ open, onOpenChange, onAdded }: { open: boolean; onOp
           </div>
           <DialogFooter>
             <Button type="submit" disabled={busy}>Add contact</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function NotesDialog({ contact, onClose, onSaved }: { contact: Contact | null; onClose: () => void; onSaved: (id: string, notes: string) => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setText(contact?.notes || ""), [contact]);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!contact) return;
+    setBusy(true);
+    try {
+      await api(`/api/contacts/${contact._id}`, { method: "PATCH", json: { notes: text } });
+      onSaved(contact._id, text);
+      toast.success("Notes saved");
+      onClose();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open={!!contact} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <form onSubmit={save} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Notes</DialogTitle>
+            <DialogDescription>{contact?.email}</DialogDescription>
+          </DialogHeader>
+          {contact?.replySnippet && <p className="rounded-md border p-3 text-sm text-muted-foreground">“{contact.replySnippet}”</p>}
+          <Textarea
+            aria-label="Notes"
+            rows={6}
+            maxLength={2000}
+            placeholder="Interview on Tuesday 3pm, ask about the team size…"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <DialogFooter>
+            <Button type="submit" disabled={busy}>Save notes</Button>
           </DialogFooter>
         </form>
       </DialogContent>

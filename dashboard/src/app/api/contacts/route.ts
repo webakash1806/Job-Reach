@@ -10,6 +10,8 @@ export const GET = handler(async (req: Request) => {
   const status = url.searchParams.get("status");
   const filter: Record<string, unknown> = { userId: user._id };
   if (status && status !== "all") filter.status = status;
+  const stage = url.searchParams.get("stage");
+  if (stage && stage !== "all") filter.stage = stage;
   if (q) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$or = [{ email: rx }, { name: rx }, { company: rx }, { keyword: rx }, { postSnippet: rx }];
