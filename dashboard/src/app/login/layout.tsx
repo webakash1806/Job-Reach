@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Inter } from "next/font/google";
+import localFont from "next/font/local";
 
 // Same type as the home page: Inter for text, Instrument Serif italic for the blue "sticker" word.
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-login" });
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: "italic", variable: "--font-sticker" });
+const inter = localFont({ src: "../fonts/inter-latin.woff2", weight: "400 600", variable: "--font-login", display: "swap" });
+const serif = localFont({ src: "../fonts/instrument-serif-italic-latin.woff2", weight: "400", style: "italic", variable: "--font-sticker", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Sign in | Job Outreach",

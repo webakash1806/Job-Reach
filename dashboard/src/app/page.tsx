@@ -1,14 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { DM_Mono, Instrument_Serif, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { GoogleTagManager } from "@/components/gtm";
 import { LandingPage } from "./landing/landing-page";
 import { landingCss } from "./landing/styles";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"] });
-const dmMono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"] });
+// shipped with the app, see app/layout.tsx
+const inter = localFont({ src: "./fonts/inter-latin.woff2", weight: "400 600", display: "swap" });
+const dmMono = localFont({
+  src: [
+    { path: "./fonts/dm-mono-400-latin.woff2", weight: "400" },
+    { path: "./fonts/dm-mono-500-latin.woff2", weight: "500" },
+  ],
+  display: "swap",
+});
 // the hero's sticker words ("your CV", "replies") and the ribbon's italic words
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: "italic" });
+const serif = localFont({ src: "./fonts/instrument-serif-italic-latin.woff2", weight: "400", style: "italic", display: "swap" });
 
 const description =
   "Collect recruiter emails from LinkedIn hiring posts and send your CV from your own Gmail on a schedule, with follow-ups and reply detection. Free to use.";
