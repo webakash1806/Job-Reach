@@ -8,7 +8,13 @@ export async function connectDB() {
   if (cache.conn) return cache.conn;
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("MONGODB_URI is not set");
-  cache.promise ??= mongoose.connect(uri, { bufferCommands: false });
-  cache.conn = await cache.promise;
+  cache.promise ??= mongoose.connect(uri, { bufferCommands: false, serverSelectionTimeoutMS: 10_000 });
+  try {
+    cache.conn = await cache.promise;
+  } catch (e) {
+    // a failed first connect must not stick: the next request tries again instead of failing until a restart
+    cache.promise = null;
+    throw e;
+  }
   return cache.conn;
 }

@@ -17,7 +17,6 @@ import {
   MegaphoneIcon,
   MessageSquareReplyIcon,
   RefreshCwIcon,
-  UserRoundIcon,
 } from "lucide-react";
 import { EmptyState, StatusBadge } from "@/components/bits";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, fmtRelative } from "@/lib/api";
+import { shareTicks, shortCount } from "@/lib/ticks";
 import { cn } from "@/lib/utils";
 
 type Stats = {
@@ -69,9 +69,8 @@ function until(d?: string | null) {
   return h < 24 ? `in ${h} h` : `in ${Math.round(h / 24)} d`;
 }
 
-/** Where every tracked job stands: one bar, four tappable stages, and the live ones listed. */
+/** The replies waiting for a stage and the live applications (the stage counts sit in the blue header). */
 function Applications({ s }: { s: Stats }) {
-  const tracked = STAGES.reduce((a, st) => a + s.stages[st.key], 0);
   return (
     <Card>
       <CardHeader>
@@ -79,7 +78,7 @@ function Applications({ s }: { s: Stats }) {
           <BriefcaseIcon className="size-4 text-muted-foreground" />
           Applications
         </CardTitle>
-        <CardDescription>{tracked ? `${tracked} jobs tracked` : "Set a stage on a contact to track it here"}</CardDescription>
+        <CardDescription>{s.applications.length ? "Replies and jobs in progress" : "Jobs at interview or offer show up here"}</CardDescription>
         <CardAction>
           <Button variant="ghost" size="sm" asChild>
             <Link href="/contacts">All <ArrowRightIcon /></Link>
@@ -88,24 +87,6 @@ function Applications({ s }: { s: Stats }) {
       </CardHeader>
       {/* minmax(0,1fr): long notes truncate instead of widening the card on phones */}
       <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-5">
-        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={STAGES.map((st) => `${st.label} ${s.stages[st.key]}`).join(", ")}>
-          {STAGES.map((st) =>
-            s.stages[st.key] ? <div key={st.key} className={cn("h-full transition-[flex-grow] duration-700", st.bar)} style={{ flexGrow: s.stages[st.key] }} /> : null
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
-          {STAGES.map((st) => (
-            <Link key={st.key} href={`/contacts?stage=${st.key}`} className={cn("grid min-h-20 gap-1 rounded-xl bg-background/60 p-3", tap)}>
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className={cn("size-2 rounded-full", st.bar)} />
-                {st.label}
-              </span>
-              <span className="text-2xl font-semibold tracking-tight tabular-nums">{s.stages[st.key]}</span>
-            </Link>
-          ))}
-        </div>
-
         {s.unstaged > 0 && (
           <Link href="/contacts?status=replied" className={cn("flex min-h-11 items-center gap-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm", tap)}>
             <MessageSquareReplyIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -270,7 +251,7 @@ function DayRing({ n, pct, light }: { n: number; pct: number; light?: boolean })
         </svg>
       </span>
       <span className={cn("absolute inset-0 grid place-items-center text-sm tabular-nums opacity-0 motion-reduce:opacity-100", light && "font-semibold", SWAP)} style={d.second}>
-        {n}
+        {shortCount(n)}
       </span>
     </span>
   );
@@ -285,9 +266,59 @@ function FlameSwap({ n }: { n: number }) {
         <FlameIcon className="size-6 origin-bottom fill-orange-400 text-orange-500 motion-safe:animate-[flicker_.7s_ease-in-out_infinite]" />
       </span>
       <span className={cn("absolute inset-0 grid place-items-center text-sm font-semibold tabular-nums opacity-0 motion-reduce:opacity-100", SWAP)} style={d.second}>
-        {n}
+        {shortCount(n)}
       </span>
     </span>
+  );
+}
+
+// stage colours that read on the blue header
+const STAGE_ON_BLUE: Record<Stage, string> = { applied: "bg-amber-300", interview: "bg-cyan-300", offer: "bg-emerald-400", rejected: "bg-rose-400" };
+
+/**
+ * Where every tracked job stands, on the blue header: the total, a straight row of slim ticks
+ * coloured stage by stage in proportion to each count, and each stage's count below.
+ */
+function StageSummary({ s }: { s: Stats }) {
+  const N = 40;
+  const ticks = shareTicks(STAGES.map((st) => s.stages[st.key]), N);
+  const colours = STAGES.flatMap((st, i) => Array<string>(ticks[i]).fill(STAGE_ON_BLUE[st.key]));
+
+  return (
+    <section className="mt-3" aria-label="Applications">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-white/70">Applications</p>
+        <Link href="/contacts" className="-mr-1 flex min-h-8 items-center gap-0.5 px-1 text-xs text-white/75 transition-colors hover:text-white">
+          All <ChevronRightIcon className="size-3.5" />
+        </Link>
+      </div>
+      <div className="mt-1 flex h-8 items-stretch justify-between gap-[3px]" role="img" aria-label={STAGES.map((st) => `${st.label} ${s.stages[st.key]}`).join(", ")}>
+        {Array.from({ length: N }, (_, i) => (
+          <span
+            key={i}
+            className={cn("w-full max-w-1.5 rounded-full transition-colors duration-500", colours[i] ?? "bg-black/20", colours[i] && "motion-safe:animate-[tick-shimmer_2.4s_ease-in-out_infinite]")}
+            // one wave sweeps left to right: each tick starts a little after the one before
+            style={{ transitionDelay: `${i * 15}ms`, animationDelay: `${i * 40}ms` }}
+          />
+        ))}
+      </div>
+      {/* the four stages as boxes, each opening its list */}
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        {STAGES.map((st) => (
+          <Link
+            key={st.key}
+            href={`/contacts?stage=${st.key}`}
+            className="min-w-0 rounded-xl bg-black/20 px-1 py-2.5 text-center transition-[background-color,transform] hover:bg-black/25 active:scale-95"
+          >
+            <span className="block text-xl leading-none font-semibold tabular-nums">{shortCount(s.stages[st.key])}</span>
+            <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] tracking-tight text-white/75">
+              <span className={cn("size-1.5 shrink-0 rounded-full", STAGE_ON_BLUE[st.key])} />
+              <span className="truncate">{st.label}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -318,7 +349,7 @@ function WeekStrip({ history }: { history: { date: string; sent: number }[] }) {
   const arrow = "grid size-11 place-items-center rounded-full text-white/75 transition-[color,transform] hover:text-white active:scale-90 disabled:opacity-30";
 
   return (
-    <section className="mt-2" aria-label="Emails sent each day">
+    <section className="mt-1" aria-label="Emails sent each day">
       <div className="flex items-center justify-between">
         <button type="button" className={arrow} onClick={() => setBack(back + 1)} disabled={back >= maxBack} aria-label="Previous week">
           <ChevronLeftIcon className="size-4" />
@@ -365,15 +396,37 @@ const PILL = {
   muted: "border-foreground/15 text-muted-foreground",
 } as const;
 
+/** A friendly smiley for the greeting: no person, so it suits anyone. */
+function Avatar() {
+  return (
+    <svg viewBox="0 0 64 64" className="size-13 shrink-0 drop-shadow-md" aria-hidden="true">
+      <defs>
+        <radialGradient id="smiley" cx="38%" cy="32%" r="75%">
+          <stop offset="0" stopColor="#fff3b0" />
+          <stop offset=".55" stopColor="#fcd34d" />
+          <stop offset="1" stopColor="#f59e0b" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30" fill="url(#smiley)" stroke="#fff" strokeOpacity=".35" strokeWidth="2" />
+      {/* eyes with a little shine */}
+      <ellipse cx="23" cy="27" rx="3.2" ry="4" fill="#3f2a14" />
+      <ellipse cx="41" cy="27" rx="3.2" ry="4" fill="#3f2a14" />
+      <circle cx="24.2" cy="25.4" r="1.1" fill="#fff" />
+      <circle cx="42.2" cy="25.4" r="1.1" fill="#fff" />
+      {/* cheeks and smile */}
+      <ellipse cx="17" cy="36" rx="4.5" ry="3" fill="#fb7185" opacity=".45" />
+      <ellipse cx="47" cy="36" rx="4.5" ry="3" fill="#fb7185" opacity=".45" />
+      <path d="M22 38q10 10 20 0" fill="none" stroke="#3f2a14" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /** The phone home: greeting and the week of sends, tabs, one gauge, a to-do list, and the reply check. */
 function MobileHome({ s, name, replyRate, setupCard, chartCard, campaignsCard, recentCard }: { s: Stats | null; name?: string; replyRate: number; setupCard: React.ReactNode; chartCard: React.ReactNode; campaignsCard: React.ReactNode; recentCard: React.ReactNode }) {
   const [tab, setTab] = useState<(typeof PHONE_TABS)[number]["id"]>("apps");
   if (!s) return <><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-32 rounded-2xl" /><Skeleton className="h-80 rounded-2xl" /></>;
 
   const inProgress = s.stages.applied + s.stages.interview + s.stages.offer;
-  const sumSent = (a: { sent: number }[]) => a.reduce((n, d) => n + d.sent, 0);
-  const thisWeek = sumSent(s.history.slice(-7));
-  const lastWeek = sumSent(s.history.slice(-14, -7));
   const todo: { label: string; value: number; unit: string; href: string; pill: string; tone: keyof typeof PILL }[] = [
     { label: "Replies to sort", value: s.unstaged, unit: s.unstaged === 1 ? "reply" : "replies", href: "/contacts?status=replied", ...(s.unstaged ? { pill: "Review", tone: "amber" } : { pill: "All sorted", tone: "green" }) },
     { label: "Scheduled to send", value: s.queued, unit: s.queued === 1 ? "email" : "emails", href: "/sent", ...(s.queued ? { pill: "Sending", tone: "blue" } : { pill: "Idle", tone: "muted" }) },
@@ -389,25 +442,27 @@ function MobileHome({ s, name, replyRate, setupCard, chartCard, campaignsCard, r
     <>
       {/* greeting and the week of sends: one blue block, flush with the top and sides, rounded at the bottom */}
       <div
-        className="brand-fill -mx-2.5 -mt-4 rounded-b-3xl !border-0 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 text-white @lg:mx-0 @lg:mt-0 @lg:rounded-3xl @lg:px-6 @lg:pt-5 @lg:pb-5"
+        className="brand-fill -mx-2.5 -mt-4 rounded-b-3xl !border-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-white @lg:mx-0 @lg:mt-0 @lg:rounded-3xl @lg:px-6 @lg:pt-5 @lg:pb-5"
         // the button's colours, but deeper at the top and no top highlight: this block meets the screen's top edge
         style={{ backgroundImage: "linear-gradient(to bottom, #2453e8, #4a78fb)", boxShadow: "0 12px 28px -14px rgb(45 92 240 / 0.7)" }}
       >
       <div className="@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] @4xl:items-center @4xl:gap-10">
       <div className="@4xl:self-center">
       <header className="flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-end justify-center overflow-hidden rounded-full bg-white/20 ring-2 ring-white/25" aria-hidden="true">
-          {/* neutral avatar: a head-and-shoulders figure, no name or photo needed */}
-          <UserRoundIcon className="size-8 translate-y-1 fill-white/90 stroke-white/0" />
-        </span>
+        <Avatar />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[15px] font-medium @lg:text-xl">{hello}{first ? `, ${first}` : ""}!</h1>
-          <p className="flex items-center gap-1.5 text-xs text-white/75">
-            <MailIcon className="size-3" />
-            {s.sentToday} sent today
-            <span aria-hidden="true">•</span>
-            <BriefcaseIcon className="size-3" />
-            {inProgress} in progress
+          <h1 className="truncate text-xl leading-tight font-semibold tracking-tight @lg:text-3xl">{hello}{first ? `, ${first}` : ""}!</h1>
+          {/* each part stays whole; on the narrowest phones the second part drops to its own line */}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-white/75">
+            <span className="flex items-center gap-1 whitespace-nowrap">
+              <MailIcon className="size-3" />
+              {s.sentToday} sent today
+            </span>
+            <span aria-hidden="true" className="max-[359px]:hidden">•</span>
+            <span className="flex items-center gap-1 whitespace-nowrap">
+              <BriefcaseIcon className="size-3" />
+              {inProgress} in progress
+            </span>
           </p>
         </div>
         <Link href="/contacts?status=replied" aria-label={s.unstaged ? `${s.unstaged} replies need a stage` : "Replies"} className="relative grid size-11 shrink-0 place-items-center transition-transform active:scale-90">
@@ -416,20 +471,7 @@ function MobileHome({ s, name, replyRate, setupCard, chartCard, campaignsCard, r
         </Link>
       </header>
 
-      {/* wide screens: three headline numbers fill the space beside the week */}
-      <dl className="mt-6 hidden grid-cols-3 gap-6 @4xl:grid">
-        {[
-          { label: "Sent this week", value: thisWeek, hint: lastWeek ? `${thisWeek >= lastWeek ? "+" : ""}${thisWeek - lastWeek} on last week` : "First week" },
-          { label: "Reply rate", value: `${replyRate}%`, hint: `${s.replied} of ${s.sent} emailed` },
-          { label: "Interviews & offers", value: s.stages.interview + s.stages.offer, hint: `${s.stages.offer} ${s.stages.offer === 1 ? "offer" : "offers"}` },
-        ].map((m) => (
-          <div key={m.label}>
-            <dt className="text-xs text-white/70">{m.label}</dt>
-            <dd className="mt-0.5 text-2xl font-medium tracking-tight tabular-nums">{m.value}</dd>
-            <dd className="text-xs text-white/70">{m.hint}</dd>
-          </div>
-        ))}
-      </dl>
+      <StageSummary s={s} />
       </div>
 
       <WeekStrip history={s.history} />
