@@ -62,7 +62,7 @@ export async function requireUser() {
 
 export async function requireAdmin() {
   const u = await requireUser();
-  if (u.role !== "admin" || u.email !== ADMIN_EMAIL) throw new HttpError(403, "Admin only");
+  if (u.role !== "admin") throw new HttpError(403, "Admin only");
   return u;
 }
 
