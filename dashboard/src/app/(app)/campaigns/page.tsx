@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { PlusIcon, SendIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, fmtDate, fmtRelative } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 
 type Row = {
   _id: string;
@@ -25,12 +26,14 @@ type Row = {
 export default function CampaignsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
 
-  useEffect(() => {
-    const load = () => api<{ campaigns: Row[] }>("/api/campaigns").then((d) => setRows(d.campaigns)).catch((e) => toast.error(e.message));
-    load();
-    const t = setInterval(load, 15000);
-    return () => clearInterval(t);
-  }, []);
+  const load = useCallback(
+    ({ background }: { background: boolean }) =>
+      api<{ campaigns: Row[] }>("/api/campaigns")
+        .then((d) => setRows(d.campaigns))
+        .catch((e) => !background && toast.error(e.message)),
+    []
+  );
+  useAutoRefresh(load, 15000);
 
   return (
     <>

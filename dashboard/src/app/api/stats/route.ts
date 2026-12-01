@@ -16,13 +16,18 @@ export const GET = handler(async (req: Request) => {
   const abs = Math.abs(tz);
   const timezone = `${tz <= 0 ? "+" : "-"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
 
+  // Contacts emailed before stages were set on send: mark them Applied (a no-op once done).
+  await Contact.updateMany({ userId: uid, status: { $in: ["sent", "replied"] }, stage: { $in: ["", null] } }, { $set: { stage: "applied" } });
+  // A reply still at Applied (or with no stage) is waiting for the user to say where it stands.
+  const NEEDS_STAGE = { $in: ["", null, "applied"] as ("" | "applied" | null)[] };
+
   const [byStatus, byStage, unstaged, applications, queued, failedToday, sentToday, perDay, recent] = await Promise.all([
     Contact.aggregate([{ $match: { userId: uid } }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
     Contact.aggregate([{ $match: { userId: uid, stage: { $in: ["applied", "interview", "offer", "rejected"] } } }, { $group: { _id: "$stage", n: { $sum: 1 } } }]),
     // replied, but the user has not said where it stands yet
-    Contact.countDocuments({ userId: uid, status: "replied", stage: { $in: ["", null] } }),
+    Contact.countDocuments({ userId: uid, status: "replied", stage: NEEDS_STAGE }),
     // the live applications: interviews and offers first, then fresh replies with no stage
-    Contact.find({ userId: uid, $or: [{ stage: { $in: ["interview", "offer"] } }, { status: "replied", stage: { $in: ["", null] } }] })
+    Contact.find({ userId: uid, $or: [{ stage: { $in: ["interview", "offer"] } }, { status: "replied", stage: NEEDS_STAGE }] })
       .sort({ updatedAt: -1 })
       .limit(6)
       .select("email name company stage status replySnippet notes updatedAt")

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
 import {
@@ -24,6 +24,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, fmtRelative } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 import { shareTicks, shortCount } from "@/lib/ticks";
 import { cn } from "@/lib/utils";
 
@@ -101,7 +102,8 @@ function Applications({ s }: { s: Stats }) {
         {s.applications.length > 0 && (
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
             {s.applications.map((a) => {
-              const st = stageMeta(a.stage);
+              // a reply still at Applied needs the user to move it on
+              const st = a.status === "replied" && (!a.stage || a.stage === "applied") ? undefined : stageMeta(a.stage);
               return (
                 <li key={a._id}>
                   <Link href={`/contacts?q=${encodeURIComponent(a.email)}`} className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-accent/50 active:bg-accent">
@@ -285,7 +287,7 @@ function StageSummary({ s }: { s: Stats }) {
   const colours = STAGES.flatMap((st, i) => Array<string>(ticks[i]).fill(STAGE_ON_BLUE[st.key]));
 
   return (
-    <section className="mt-3" aria-label="Applications">
+    <section className="mt-3 @4xl:mt-0" aria-label="Applications">
       <div className="flex items-center justify-between">
         <p className="text-xs text-white/70">Applications</p>
         <Link href="/contacts" className="-mr-1 flex min-h-8 items-center gap-0.5 px-1 text-xs text-white/75 transition-colors hover:text-white">
@@ -346,10 +348,10 @@ function WeekStrip({ history }: { history: { date: string; sent: number }[] }) {
   const title = back === 0
     ? `Today, ${fmt(today, { day: "numeric", month: "long", year: "numeric" })}`
     : `${fmt(days[0], { day: "numeric", month: "short" })} – ${fmt(days[6], { day: "numeric", month: "short" })}`;
-  const arrow = "grid size-11 place-items-center rounded-full text-white/75 transition-[color,transform] hover:text-white active:scale-90 disabled:opacity-30";
+  const arrow = "grid size-11 @4xl:size-8 place-items-center rounded-full text-white/75 transition-[color,transform] hover:text-white active:scale-90 disabled:opacity-30";
 
   return (
-    <section className="mt-1" aria-label="Emails sent each day">
+    <section className="mt-1 @4xl:mt-0 @4xl:flex @4xl:flex-col" aria-label="Emails sent each day">
       <div className="flex items-center justify-between">
         <button type="button" className={arrow} onClick={() => setBack(back + 1)} disabled={back >= maxBack} aria-label="Previous week">
           <ChevronLeftIcon className="size-4" />
@@ -359,7 +361,8 @@ function WeekStrip({ history }: { history: { date: string; sent: number }[] }) {
           <ChevronRightIcon className="size-4" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 rounded-2xl bg-black/20 p-1.5">
+      {/* on wide screens the day grid stretches to the Applications column's height */}
+      <div className="grid grid-cols-7 gap-1 rounded-2xl bg-black/20 p-1.5 @4xl:flex-1 @4xl:content-center">
         {days.map((d) => {
           const isToday = d.getTime() === today.getTime();
           const future = d > today;
@@ -446,8 +449,6 @@ function MobileHome({ s, name, replyRate, setupCard, chartCard, campaignsCard, r
         // the button's colours, but deeper at the top and no top highlight: this block meets the screen's top edge
         style={{ backgroundImage: "linear-gradient(to bottom, #2453e8, #4a78fb)", boxShadow: "0 12px 28px -14px rgb(45 92 240 / 0.7)" }}
       >
-      <div className="@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] @4xl:items-center @4xl:gap-10">
-      <div className="@4xl:self-center">
       <header className="flex items-center gap-3">
         <Avatar />
         <div className="min-w-0 flex-1">
@@ -471,10 +472,10 @@ function MobileHome({ s, name, replyRate, setupCard, chartCard, campaignsCard, r
         </Link>
       </header>
 
-      <StageSummary s={s} />
-      </div>
-
-      <WeekStrip history={s.history} />
+      {/* wide screens: Applications and the week side by side, equal width and height */}
+      <div className="@4xl:mt-5 @4xl:grid @4xl:grid-cols-2 @4xl:gap-8">
+        <StageSummary s={s} />
+        <WeekStrip history={s.history} />
       </div>
       </div>
 
@@ -582,22 +583,25 @@ export default function DashboardPage() {
   const [x, setX] = useState<Extra | null>(null);
   const [err, setErr] = useState("");
 
-  useEffect(() => {
-    const load = () => api<Stats>(`/api/stats?tz=${new Date().getTimezoneOffset()}`).then(setS).catch((e) => setErr(e.message));
-    const loadExtra = () =>
-      Promise.all([
-        api<Me>("/api/settings"),
-        api<{ campaigns: Campaign[] }>("/api/campaigns"),
-        api<{ templates: unknown[] }>("/api/templates"),
-        api<{ resumes: unknown[] }>("/api/resumes"),
-      ])
-        .then(([me, c, t, r]) => setX({ me, campaigns: c.campaigns, templates: t.templates.length, resumes: r.resumes.length }))
-        .catch(() => {});
-    load();
-    loadExtra();
-    const t = setInterval(() => { load(); loadExtra(); }, 30000);
-    return () => clearInterval(t);
+  // A failed background refresh (phone asleep, connection dropped) keeps the last data and stays quiet;
+  // the next success clears any error. Only a failed first load shows the message.
+  const load = useCallback(({ background }: { background: boolean }) => {
+    api<Stats>(`/api/stats?tz=${new Date().getTimezoneOffset()}`)
+      .then((d) => {
+        setS(d);
+        setErr("");
+      })
+      .catch((e) => !background && setErr(e.message));
+    Promise.all([
+      api<Me>("/api/settings"),
+      api<{ campaigns: Campaign[] }>("/api/campaigns"),
+      api<{ templates: unknown[] }>("/api/templates"),
+      api<{ resumes: unknown[] }>("/api/resumes"),
+    ])
+      .then(([me, c, t, r]) => setX({ me, campaigns: c.campaigns, templates: t.templates.length, resumes: r.resumes.length }))
+      .catch(() => {});
   }, []);
+  useAutoRefresh(load, 30000);
 
   const replyRate = s && s.sent ? Math.round((s.replied / s.sent) * 1000) / 10 : 0;
   const active = x?.campaigns.filter((c) => c.status === "running" || c.status === "paused") ?? [];

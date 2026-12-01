@@ -23,6 +23,9 @@ export async function api<T = unknown>(path: string, init?: RequestInit & { json
       ...rest,
       headers: json !== undefined ? { "Content-Type": "application/json", ...rest.headers } : rest.headers,
       body: json !== undefined ? JSON.stringify(json) : rest.body,
+    }).catch(() => {
+      // the browser's own "Failed to fetch": no connection (phone asleep, offline, server unreachable)
+      throw new Error("Can't reach the server. Check your connection.");
     });
   let res = await send();
   const isAuthCall = path.startsWith("/api/auth/");

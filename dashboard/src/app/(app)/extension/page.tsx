@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   CheckIcon,
   CircleCheckIcon,
@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, fmtRelative } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 import { cn } from "@/lib/utils";
 
 type Status = { dashboardUrl: string; apiKey: string; version: string | null; lastSeenAt: string | null; lastVersion: string | null };
@@ -78,12 +79,11 @@ export default function ExtensionSetupPage() {
   const [s, setS] = useState<Status | null>(null);
   const [downloaded, setDownloaded] = useState(false);
 
-  const load = useCallback(() => api<Status>("/api/extension").then(setS).catch((e) => toast.error(e.message)), []);
-  useEffect(() => {
-    load();
-    const t = setInterval(load, 5000); // live "connected" check while the user follows the steps
-    return () => clearInterval(t);
-  }, [load]);
+  const load = useCallback(
+    (o?: { background: boolean }) => api<Status>("/api/extension").then(setS).catch((e) => !o?.background && toast.error(e.message)),
+    []
+  );
+  useAutoRefresh(load, 5000); // live "connected" check while the user follows the steps
 
   const connected = !!s?.lastSeenAt;
   const fresh = !!s?.lastSeenAt && Date.now() - new Date(s.lastSeenAt).getTime() < 10 * 60000;

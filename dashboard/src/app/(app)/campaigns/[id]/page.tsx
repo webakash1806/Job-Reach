@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { PauseIcon, PlayIcon, Trash2Icon, XIcon } from "lucide-react";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { api, fmtDate } from "@/lib/api";
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 
 type Job = { _id: string; to: string; type: string; status: string; scheduledAt: string; sentAt?: string; error?: string };
 type Campaign = {
@@ -38,21 +39,16 @@ export default function CampaignDetail({ params }: { params: Promise<{ id: strin
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(
-    () =>
+    (o?: { background: boolean }) =>
       api<{ campaign: Campaign; jobs: Job[] }>(`/api/campaigns/${id}`)
         .then((d) => {
           setC(d.campaign);
           setJobs(d.jobs);
         })
-        .catch((e) => toast.error(e.message)),
+        .catch((e) => !o?.background && toast.error(e.message)),
     [id]
   );
-
-  useEffect(() => {
-    load();
-    const t = setInterval(load, 10000);
-    return () => clearInterval(t);
-  }, [load]);
+  useAutoRefresh(load, 10000);
 
   async function act(action: "pause" | "resume" | "cancel") {
     setBusy(true);

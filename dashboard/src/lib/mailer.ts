@@ -155,6 +155,7 @@ export async function sendJob(jobId: string) {
   contact.lastSentAt = now;
   if (contact.status !== "replied" && contact.status !== "bounced") contact.status = "sent";
   if (job.type === "followup") contact.followUpCount = (contact.followUpCount || 0) + 1;
+  if (!contact.stage) contact.stage = "applied"; // sending the CV is applying; a stage the user set is kept
   await contact.save();
   await User.updateOne({ _id: user._id }, { lastSentAt: now });
   return job;
