@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- the home page needs a full page load: its kit scripts run only on a fresh document */
 import Link from "next/link";
 import { BLUE, Mark } from "@/components/brand";
+import { BuiltByBadge } from "@/components/built-by";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ export function PublicHeader() {
         <nav className="flex items-center gap-1 text-sm">
           <Link href="/blog" className="rounded-lg px-2 py-1 text-muted-foreground transition-colors hover:text-foreground">Guides</Link>
           <Link href="/privacy" className="hidden rounded-lg px-2 py-1 text-muted-foreground transition-colors hover:text-foreground sm:block">Privacy</Link>
+          <BuiltByBadge className="mx-1" />
           <ThemeToggle />
           <Link
             href="/login"

@@ -629,4 +629,43 @@ html.dark .site-foot__col a:hover { color: #7fa0ff; }
 .site-foot__mega .hstage__sticker > span { font-size: clamp(30px, 4.2vw, 64px); }
 @media (prefers-reduced-motion: reduce) { .site-foot__mega .hstage__sticker { animation: none; } }
 @media (max-width: 639px) { .site-foot__mega { margin-bottom: 0; padding-bottom: 18px; } }
+
+/* ------------------------------------------------------------ footer, redesigned (footer-dark in the page's language)
+   rows: the brand and three link groups on one line; the Built by strip; the legal line; the wordmark.
+   Even spacing between rows, the same column lines as the page's .wrap. */
+footer.closing.site-foot { min-height: 0; padding-top: clamp(48px, 7vw, 96px); }
+footer.closing.site-foot > .wrap { display: grid; gap: clamp(36px, 4vw, 52px); align-content: start; }
+.site-foot__main { position: relative; z-index: 1; display: grid; gap: 32px 40px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .site-foot__main { grid-template-columns: repeat(3, minmax(0, 1fr)); } .site-foot__brand { grid-column: 1 / -1; } }
+@media (min-width: 1024px) { .site-foot__main { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); } .site-foot__brand { grid-column: auto; } }
+.site-foot__brand { display: grid; align-content: start; gap: 16px; }
+.site-foot__brand p { margin: 0; }
+.site-foot__col h3 { margin: 0 0 16px; }
+.site-foot__col ul { gap: 12px; }
+.site-foot__col a { font-size: 15px; }
+/* row 2: the Built by card laid out as one wide strip (the card's own Tailwind classes are layered, these win) */
+.site-foot__maker { position: relative; z-index: 1; }
+.site-foot__maker > div {
+  max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px;
+  padding: 16px 18px 16px 20px; border-radius: 18px; background: color-mix(in oklab, var(--ink) 3%, var(--bg));
+  border-color: color-mix(in oklab, var(--ink) 11%, transparent); box-shadow: none;
+}
+.site-foot__maker > div > div:first-child > span:first-child {
+  background: linear-gradient(180deg, #5a86ff, #2d5cf0); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 8px 18px -8px rgb(45 92 240 / .8);
+}
+.site-foot__maker > div > div:last-child { flex: 0 1 460px; flex-direction: row; }
+.site-foot__maker a:hover { border-color: rgb(59 108 246 / .45) !important; }
+@media (max-width: 639px) { .site-foot__maker > div { flex-direction: column; align-items: stretch; } .site-foot__maker > div > div:last-child { flex: 1 1 auto; flex-direction: column; } }
+/* row 3: the legal line, with a real arrow in the back-to-top button */
+/* no rule above the legal line: it cut across the grid */
+.site-foot__legal { padding-top: 0; border-top: 0; gap: 12px 24px; }
+/* the Built by pill stays in the collapsed phone nav too (the kit hides every action but the main one) */
+.nav:not(.is-open) .nav__actions > .nav__built { display: inline-flex; }
+.site-foot__top { min-height: 40px; }
+.site-foot__top i { width: 28px; height: 28px; }
+.site-foot__top svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: translate .2s cubic-bezier(.2, .7, .2, 1); }
+.site-foot__top:hover svg { translate: 0 -2px; }
+@media (max-width: 639px) { .site-foot__legal { align-items: flex-start; } }
+/* the wordmark, a little smaller so the footer does not run long */
+.site-foot__mega { margin-top: 8px; font-size: clamp(60px, 12.5vw, 210px); }
 `;

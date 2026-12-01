@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import { HeroMotion } from "./hero-motion";
 import { SmoothScroll } from "./smooth-scroll";
 import { ThemeToggle } from "./theme-toggle";
-import { BuiltByCard } from "@/components/built-by";
+import { BuiltByBadge, BuiltByCard } from "@/components/built-by";
 
 // The public home page. Built with the design-taste-frontend skill: hero collage, nav-mega,
 // close-type, footer-statement, dark band, tonal buttons, stack mark; silk-folds effect in the hero,
@@ -47,6 +47,7 @@ export function LandingPage() {
             <div className="nav__item"><a className="nav__link" href="#faq">Questions</a></div>
           </nav>
           <div className="nav__actions">
+            <BuiltByBadge className="nav__built" />
             <ThemeToggle />
             <a className="btn btn--primary" href="/login">Try now</a>
           </div>
@@ -440,22 +441,29 @@ export function LandingPage() {
             </div>
           </div>
 
-          <div className="site-foot__grid">
+          {/* row 1: the brand and the three link groups, on one line */}
+          <div className="site-foot__main">
             <div className="site-foot__brand">
               <a className="nav__logo" href="#top"><span className="mark" data-mark="stack" aria-hidden="true"></span>Job Outreach</a>
               <p>Finds recruiter emails in LinkedIn hiring posts and sends your CV from your own inbox, on a schedule.</p>
               <p className="site-foot__works"><img src="/assets/icons/linkedin.svg" alt="" width="16" height="16" /><img src="/assets/icons/gmail.svg" alt="" width="16" height="16" /><img src="/assets/icons/docx.svg" alt="" width="16" height="16" /><span>Works with LinkedIn, Gmail and any SMTP account</span></p>
-              <BuiltByCard className="mt-2" />
             </div>
             <nav className="site-foot__col" aria-label="Product"><h3>Product</h3><ul><li><a href="#product">Sent list</a></li><li><a href="#how">How it works</a></li><li><a href="#free">Pricing</a></li><li><a href="/blog">Guides</a></li></ul></nav>
             <nav className="site-foot__col" aria-label="Trust"><h3>Trust</h3><ul><li><a href="/privacy">Privacy and security</a></li><li><a href="#security">How passwords are stored</a></li><li><a href="#faq">Questions</a></li></ul></nav>
             <nav className="site-foot__col" aria-label="Account"><h3>Account</h3><ul><li><a href="/login">Sign in</a></li><li><a href="/login">Dashboard</a></li></ul></nav>
           </div>
 
+          {/* row 2: who builds it */}
+          <div className="site-foot__maker"><BuiltByCard /></div>
+
+          {/* row 3: the legal line */}
           <div className="site-foot__legal">
             <span>&copy; 2026 Job Outreach</span>
             <span>Product names and logos are trademarks of their owners</span>
-            <a className="site-foot__top" href="#top">Back to top <i aria-hidden="true">↑</i></a>
+            <a className="site-foot__top" href="#top">
+              Back to top
+              <i aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 13V3" /><path d="m3.5 7.5 4.5-4.5 4.5 4.5" /></svg></i>
+            </a>
           </div>
         </div>
         {/* the wordmark, cut by the bottom edge, with the blue sticker word as in the hero */}

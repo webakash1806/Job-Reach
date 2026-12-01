@@ -15,7 +15,7 @@ import { writeFileSync, rmSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { connectDB } from "../src/lib/db";
-import { Contact, EmailJob, Session, User } from "../src/lib/models";
+import { Contact, EmailJob, Session, Template, User } from "../src/lib/models";
 
 const EMAIL = "test@job-reach.test";
 const CREDS_FILE = ".env.test-account.local";
@@ -63,7 +63,7 @@ async function main() {
     return;
   }
   if (process.argv.includes("--remove")) {
-    if (existing) await Promise.all([Contact.deleteMany({ userId: existing._id }), EmailJob.deleteMany({ userId: existing._id }), Session.deleteMany({ userId: existing._id })]);
+    if (existing) await Promise.all([Contact.deleteMany({ userId: existing._id }), EmailJob.deleteMany({ userId: existing._id }), Session.deleteMany({ userId: existing._id }), Template.deleteMany({ userId: existing._id })]);
     await User.deleteOne({ email: EMAIL });
     rmSync(CREDS_FILE, { force: true });
     console.log("test account removed");
@@ -80,14 +80,34 @@ async function main() {
     SAMPLES.map((s, i) => ({
       ...s,
       userId: user!._id,
-      source: "manual",
+      source: "extension",
       keyword: "frontend developer",
+      postSnippet: `We're hiring frontend developers at ${s.company}. Send your CV to ${s.email}`,
       lastSentAt: s.status === "new" ? undefined : new Date(now - (i + 2) * 86400000),
       repliedAt: s.status === "replied" ? new Date(now - i * 86400000) : undefined,
     }))
   );
   await seedSends(user!._id);
   writeFileSync(CREDS_FILE, `TEST_EMAIL=${EMAIL}\nTEST_PASSWORD=${password}\n`);
+  await Template.deleteMany({ userId: user!._id });
+  await Template.create({
+    userId: user!._id,
+    name: "Frontend roles",
+    type: "initial",
+    subject: "Frontend developer — {{first_name}}, quick intro",
+    body: [
+      "Hi {{first_name}},",
+      "",
+      "I saw your post about frontend roles at {{company}} and wanted to reach out.",
+      "",
+      "I'm a React and Next.js developer with 3 years of experience building fast, accessible product UIs. My CV is attached.",
+      "",
+      "Would you be open to a quick chat this week?",
+      "",
+      "Thanks,",
+      "Test User",
+    ].join(String.fromCharCode(10)), // one line per paragraph
+  });
   console.log(`test account ready, ${SAMPLES.length} contacts, login saved to ${CREDS_FILE}`);
 }
 

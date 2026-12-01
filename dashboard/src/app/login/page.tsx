@@ -8,6 +8,7 @@ import { BLUE, BUILT_BY, Mark } from "@/components/brand";
 import { GoogleTagManager } from "@/components/gtm";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BuiltByBadge } from "@/components/built-by";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -79,10 +80,13 @@ export default function LoginPage() {
             <Mark />
             Job Outreach
           </a>
-          <a href="/" className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
-            <ArrowLeftIcon className="size-4" />
-            Home
-          </a>
+          <div className="flex items-center gap-2">
+            <BuiltByBadge />
+            <a href="/" className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              <ArrowLeftIcon className="size-4" />
+              Home
+            </a>
+          </div>
         </div>
 
         <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">

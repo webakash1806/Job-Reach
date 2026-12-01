@@ -62,3 +62,29 @@ export function BuiltByCard({ className }: { className?: string }) {
     </div>
   );
 }
+
+/** Small "Built by Akash" pill for page headers; on narrow screens only the avatar shows (the label stays for screen readers). */
+export function BuiltByBadge({ className }: { className?: string }) {
+  return (
+    <a
+      href={BUILT_BY.linkedin}
+      target="_blank"
+      rel="noopener"
+      aria-label={`Built by ${BUILT_BY.name}, on LinkedIn`}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-2 rounded-full border bg-background/60 pr-1 pl-1 text-xs text-muted-foreground no-underline transition-colors hover:border-[#3b6cf6]/50 hover:text-foreground sm:pr-3",
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-6 items-center justify-center rounded-full bg-linear-to-b from-[#5a86ff] to-[#2d5cf0] text-[11px] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/.3)]"
+      >
+        {BUILT_BY.name.slice(0, 1)}
+      </span>
+      <span className="hidden whitespace-nowrap sm:inline">
+        Built by <span className="font-medium text-foreground">{BUILT_BY.name}</span>
+      </span>
+    </a>
+  );
+}
